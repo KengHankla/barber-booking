@@ -27,6 +27,7 @@ const cases: Array<[file: string, specifier: string, allowed: boolean]> = [
   ['src/app/app/page.tsx', '@/server/auth/session', true],
   ['src/app/app/[tenantSlug]/members/actions.ts', '@/server/auth/tenant-action', true],
   ['src/app/app/[tenantSlug]/members/page.tsx', '@/server/auth/policy', true],
+  ['src/app/(auth)/signup/actions.ts', '@/server/auth/client-ip', true],
   ['src/app/app/page.tsx', '@/server/auth/config', false],
   ['src/app/app/page.tsx', '@/server/auth/login', false],
   ['src/app/app/page.tsx', '@/server/auth/password', false],

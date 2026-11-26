@@ -1,5 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
-import { notFound } from 'next/navigation';
+import { forbidden, notFound } from 'next/navigation';
 import { cache } from 'react';
 import { z } from 'zod';
 import { memberships, tenants, type MemberRole } from '@/server/db/schema';
@@ -7,6 +7,7 @@ import { getSystemDb } from '@/server/db/system';
 import type { TenantContext } from '@/server/modules/_shared/context';
 import { loadMemberContext } from '@/server/modules/memberships/queries';
 import { findTenantBySlug, type TenantIdentity } from '@/server/modules/tenants/lookup';
+import { can, type Action } from './policy';
 import { requireSessionUserId } from './session';
 
 /**
@@ -55,6 +56,20 @@ export const requireTenantContext = cache(async (slug: string): Promise<Resolved
   if (!ctx) notFound();
   return ctx;
 });
+
+/**
+ * For pages that need a permission (e.g. Owner-only): like `requireTenantContext`, then HTTP 403
+ * via `forbidden()` (experimental.authInterrupts, rendered by app/forbidden.tsx) before anything
+ * renders. Not a member keeps answering 404.
+ */
+export async function requireTenantPermission(
+  slug: string,
+  action: Action,
+): Promise<ResolvedTenantContext> {
+  const ctx = await requireTenantContext(slug);
+  if (!can(ctx, action)) forbidden();
+  return ctx;
+}
 
 export interface UserShop {
   slug: string;

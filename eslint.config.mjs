@@ -21,13 +21,14 @@ const MODULE_ENTRY_ONLY = [
   '!@/server/modules/*/schema',
 ];
 // Auth helpers pages/actions may call: session, dashboard tenant context, tenantAction wrapper,
-// and the pure RBAC policy (to choose what to render).
+// the pure RBAC policy (to choose what to render) and clientIp (rate-limit key for actions).
 const AUTH_HELPERS_ONLY = [
   '@/server/auth/*',
   '!@/server/auth/session',
   '!@/server/auth/tenant-context',
   '!@/server/auth/tenant-action',
   '!@/server/auth/policy',
+  '!@/server/auth/client-ip',
 ];
 const NO_PARENT_RELATIVE = {
   group: ['../*', '../**'],
@@ -80,7 +81,7 @@ export default defineConfig([
           ...AUTH_HELPERS_ONLY,
         ],
         message:
-          'app/** may import only server/modules/*/{service,schema} and server/auth/{session,tenant-context,tenant-action,policy} (architecture.md section 3).',
+          'app/** may import only server/modules/*/{service,schema} and server/auth/{session,tenant-context,tenant-action,policy,client-ip} (architecture.md section 3).',
       },
     ]),
   },

@@ -5,7 +5,8 @@ import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { jwtCallback, sessionCallback } from './callbacks';
 import { authenticate, loginRateLimitStatus } from './login';
-import { clientIp, createAuthRouteHandlers, type AuthRouteContext } from './route';
+import { clientIp } from './client-ip';
+import { createAuthRouteHandlers, type AuthRouteContext } from './route';
 
 /**
  * Auth.js (next-auth v4, stable line) with the Credentials provider and JWT sessions

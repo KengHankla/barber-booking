@@ -45,6 +45,11 @@ pnpm dev               # http://localhost:3000
 
 Mailpit's inbox is at http://localhost:8025 (emails are sent from M4 on).
 
+Note: `pnpm build` (and the first `pnpm dev` render) needs internet access. The IBM Plex Sans
+Thai font is loaded with `next/font/google`, which downloads it from Google Fonts at build time
+and then serves it from this app. Offline builds fail until the font is switched to
+`next/font/local`.
+
 ## Demo accounts
 
 Created by `pnpm seed`. These passwords are public demo values for local or demo databases only.
@@ -84,8 +89,13 @@ again afterwards.
 
 See `.env.example`. Required: `DATABASE_URL` (role `app_rw`), `DATABASE_SYSTEM_URL` (table
 owner), `AUTH_SECRET`, `LINK_SECRET` (both at least 32 characters). Optional: `NEXTAUTH_URL`
-(public URL, required in production outside Vercel), `LOG_LEVEL`. The app refuses to start with
-a message naming any invalid variable.
+(public URL, required in production outside Vercel), `TRUST_PROXY`, `LOG_LEVEL`. The app refuses
+to start with a message naming any invalid variable.
+
+`TRUST_PROXY` decides where the client IP for rate limits comes from: `none` (default, trust no
+header; per-IP limits are skipped and only the per-account login limit applies), `vercel` (use
+the headers Vercel sets), or `hops:N` (behind N reverse proxies that append to
+X-Forwarded-For). Set it in production, otherwise login and signup lose their per-IP limits.
 
 ## How tenant isolation works
 

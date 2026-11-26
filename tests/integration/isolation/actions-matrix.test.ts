@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { can } from '@/server/auth/policy';
+import { can, type Action } from '@/server/auth/policy';
 import { actionRegistry } from '@/server/auth/tenant-action';
 import { runAs } from '../../helpers/as-user';
 import {
@@ -42,6 +42,15 @@ const PUBLIC_SERVER_ACTIONS: Record<string, { exports: string[]; why: string }> 
 /** Route Handlers outside the tenantAction registry. */
 const PUBLIC_ROUTES: Record<string, string> = {
   'src/app/api/auth/[...nextauth]/route.ts': 'Auth.js login/logout/session (US-02)',
+};
+
+/**
+ * Who may open each page under /app/[tenantSlug]: 'member' = any member of the shop (404 for
+ * others), or the permission the page needs (403 via forbidden() for members without it).
+ */
+const PAGE_ACCESS: Record<string, 'member' | Action> = {
+  'src/app/app/[tenantSlug]/page.tsx': 'member',
+  'src/app/app/[tenantSlug]/members/page.tsx': 'members.manage',
 };
 
 /**
@@ -114,13 +123,29 @@ describe('coverage: every entry point is in the matrix', () => {
     expect(unknown, 'add these routes to the matrix').toEqual([]);
   });
 
-  it('each dashboard page resolves the tenant context itself', () => {
+  it('each dashboard page is listed with its access rule and checks it before rendering', () => {
     const pages = findTenantPages();
     expect(pages.length).toBeGreaterThan(0);
-    const unguarded = pages
-      .filter((p) => !p.source.includes('requireTenantContext('))
-      .map((p) => p.path);
-    expect(unguarded).toEqual([]);
+    const problems: string[] = [];
+    for (const page of pages) {
+      const rule = PAGE_ACCESS[page.path];
+      if (!rule) {
+        problems.push(`${page.path}: add it to PAGE_ACCESS`);
+      } else if (rule === 'member') {
+        if (!page.source.includes('requireTenantContext(')) {
+          problems.push(`${page.path}: must call requireTenantContext(`);
+        }
+      } else if (!new RegExp(`requireTenantPermission\([^)]*'${rule}'\)`).test(page.source)) {
+        problems.push(`${page.path}: must call requireTenantPermission(slug, '${rule}')`);
+      }
+      // A permission page must answer HTTP 403, not render a "forbidden" component with 200.
+      if (page.source.includes('<Forbidden'))
+        problems.push(`${page.path}: use forbidden(), not <Forbidden>`);
+    }
+    for (const path of Object.keys(PAGE_ACCESS)) {
+      if (!pages.some((p) => p.path === path)) problems.push(`${path}: listed but not found`);
+    }
+    expect(problems).toEqual([]);
   });
 
   it('flagged actions have the fixtures their scoped checks need', () => {

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
-import { clientIp, createAuthRouteHandlers, safeCallbackPath } from './route';
+import { clientIp } from './client-ip';
+import { createAuthRouteHandlers, safeCallbackPath } from './route';
 
 const ctx = (...nextauth: string[]) => ({ params: Promise.resolve({ nextauth }) });
 
@@ -18,7 +19,13 @@ function setup(limited: boolean) {
     return Response.json({ passedEmail: form.get('email') });
   });
   const status = vi.fn(async () => ({ limited, count: limited ? 5 : 0, retryAfterSeconds: 61 }));
-  return { handler, status, routes: createAuthRouteHandlers({ handler, loginStatus: status }) };
+  // Deployment behind one trusted proxy (hops:1 = rightmost X-Forwarded-For entry).
+  const ipOf = (headers: Headers) => clientIp(headers, { kind: 'hops', hops: 1 });
+  return {
+    handler,
+    status,
+    routes: createAuthRouteHandlers({ handler, loginStatus: status, ipOf }),
+  };
 }
 
 describe('createAuthRouteHandlers', () => {
@@ -28,7 +35,7 @@ describe('createAuthRouteHandlers', () => {
       credentialsPost(
         { email: 'a@b.test', password: 'right-password' },
         {
-          'x-forwarded-for': '203.0.113.9, 10.0.0.1',
+          'x-forwarded-for': '6.6.6.6, 203.0.113.9',
         },
       ),
       ctx('callback', 'credentials'),
@@ -73,16 +80,6 @@ describe('createAuthRouteHandlers', () => {
     await routes.GET(new NextRequest('http://localhost:3000/api/auth/session'), ctx('session'));
     expect(handler).toHaveBeenCalledOnce();
     expect(loginStatus).not.toHaveBeenCalled();
-  });
-});
-
-describe('clientIp', () => {
-  it('takes the first X-Forwarded-For entry, then X-Real-IP, else "unknown"', () => {
-    expect(clientIp(new Headers({ 'x-forwarded-for': ' 198.51.100.4 , 10.0.0.1' }))).toBe(
-      '198.51.100.4',
-    );
-    expect(clientIp({ 'x-real-ip': '198.51.100.5' })).toBe('198.51.100.5');
-    expect(clientIp({})).toBe('unknown');
   });
 });
 

@@ -1,7 +1,9 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { toActionFailure, type ActionResult } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { clientIp } from '@/server/auth/client-ip';
 import type { SignupInput } from '@/server/modules/tenants/schema';
 import {
   checkSlugAvailability,
@@ -13,7 +15,8 @@ import {
 
 export async function signupAction(input: SignupInput): Promise<ActionResult<{ slug: string }>> {
   try {
-    const { slug } = await signUp(input);
+    // Per-IP limit (SIGNUP_IP_RATE_LIMIT); IP source follows TRUST_PROXY.
+    const { slug } = await signUp(input, { ip: clientIp(await headers()) });
     return { ok: true, data: { slug } };
   } catch (error) {
     const failure = toActionFailure(error);

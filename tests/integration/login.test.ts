@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ManualClock } from '@/server/adapters/clock';
-import { authenticate, LOGIN_RATE_LIMIT, loginRateLimitStatus } from '@/server/auth/login';
+import { UNKNOWN_IP } from '@/server/auth/client-ip';
+import {
+  authenticate,
+  LOGIN_IP_RATE_LIMIT,
+  LOGIN_RATE_LIMIT,
+  loginRateLimitStatus,
+} from '@/server/auth/login';
 import { rateLimits } from '@/server/db/schema';
 import { signUp } from '@/server/modules/tenants/service';
 import { connectSystem, truncateAll } from './helpers';
@@ -114,6 +120,68 @@ describe('authenticate', () => {
     expect(await loginRateLimitStatus({ email: EMAIL, ip: IP }, deps)).toMatchObject({
       limited: false,
       count: 0,
+    });
+  });
+
+  it(`limits one IP to ${LOGIN_IP_RATE_LIMIT.limit} attempts per window across all emails`, async () => {
+    expect(LOGIN_IP_RATE_LIMIT).toEqual({ limit: 30, windowSeconds: 15 * 60 });
+    // spraying many accounts from one IP: each email stays under its own limit of 5
+    for (let i = 0; i < LOGIN_IP_RATE_LIMIT.limit; i++) {
+      await authenticate(
+        { email: `victim${i}@login.test`, password: 'guess-guess-1', ip: IP },
+        deps,
+      );
+    }
+    expect(await loginRateLimitStatus({ email: EMAIL, ip: IP }, deps)).toMatchObject({
+      limited: true,
+    });
+    expect(await authenticate({ email: EMAIL, password: PASSWORD, ip: IP }, deps)).toEqual({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSeconds: 15 * 60,
+    });
+    // another IP is unaffected; the window ending reopens this one
+    expect(
+      await authenticate({ email: EMAIL, password: PASSWORD, ip: '198.51.100.2' }, deps),
+    ).toMatchObject({ ok: true });
+    clock.advance({ minutes: 15 });
+    expect(await authenticate({ email: EMAIL, password: PASSWORD, ip: IP }, deps)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('a success does not reset the per-IP counter', async () => {
+    for (let i = 0; i < LOGIN_IP_RATE_LIMIT.limit - 1; i++) {
+      await authenticate(
+        { email: `spray${i}@login.test`, password: 'guess-guess-1', ip: IP },
+        deps,
+      );
+    }
+    await authenticate({ email: EMAIL, password: PASSWORD, ip: IP }, deps);
+    expect(
+      await authenticate({ email: 'x@login.test', password: 'guess-guess-1', ip: IP }, deps),
+    ).toMatchObject({
+      reason: 'rate_limited',
+    });
+  });
+
+  it('unknown IP (TRUST_PROXY=none): no shared per-IP bucket, per-account limit still applies', async () => {
+    for (let i = 0; i < LOGIN_IP_RATE_LIMIT.limit + 5; i++) {
+      await authenticate(
+        { email: `u${i}@login.test`, password: 'guess-guess-1', ip: UNKNOWN_IP },
+        deps,
+      );
+    }
+    expect(
+      await authenticate({ email: EMAIL, password: PASSWORD, ip: UNKNOWN_IP }, deps),
+    ).toMatchObject({ ok: true });
+    for (let i = 0; i < LOGIN_RATE_LIMIT.limit; i++) {
+      await authenticate({ email: EMAIL, password: 'wrong-password-x', ip: UNKNOWN_IP }, deps);
+    }
+    expect(
+      await authenticate({ email: EMAIL, password: PASSWORD, ip: UNKNOWN_IP }, deps),
+    ).toMatchObject({
+      reason: 'rate_limited',
     });
   });
 });

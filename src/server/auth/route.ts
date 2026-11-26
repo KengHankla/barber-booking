@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { th } from '@/i18n/th';
+import { clientIp } from './client-ip';
 
 /**
  * Wrapper around the Auth.js route handler (`/api/auth/[...nextauth]`).
@@ -18,9 +19,15 @@ export interface AuthRouteDeps {
     email: string;
     ip: string;
   }) => Promise<{ limited: boolean; retryAfterSeconds: number }>;
+  /** Client IP from request headers; defaults to the TRUST_PROXY setting. */
+  ipOf?: (headers: Headers) => string;
 }
 
-export function createAuthRouteHandlers({ handler, loginStatus }: AuthRouteDeps) {
+export function createAuthRouteHandlers({
+  handler,
+  loginStatus,
+  ipOf = (headers) => clientIp(headers),
+}: AuthRouteDeps) {
   return {
     GET: (req: NextRequest, ctx: AuthRouteContext) => handler(req, ctx),
     POST: async (req: NextRequest, ctx: AuthRouteContext) => {
@@ -32,7 +39,7 @@ export function createAuthRouteHandlers({ handler, loginStatus }: AuthRouteDeps)
           .catch(() => null);
         const email = form?.get('email');
         if (typeof email === 'string' && email) {
-          const status = await loginStatus({ email, ip: clientIp(req.headers) });
+          const status = await loginStatus({ email, ip: ipOf(req.headers) });
           if (status.limited) return rateLimitedResponse(req, status.retryAfterSeconds);
         }
       }
@@ -55,24 +62,6 @@ function rateLimitedResponse(req: NextRequest, retryAfterSeconds: number): Respo
     },
     { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
   );
-}
-
-type HeaderBag = Headers | Record<string, string | string[] | undefined>;
-
-function header(headers: HeaderBag, name: string): string | undefined {
-  if (headers instanceof Headers) return headers.get(name) ?? undefined;
-  const value = headers[name];
-  return Array.isArray(value) ? value[0] : value;
-}
-
-/**
- * Client IP for rate limiting: first X-Forwarded-For hop (set by Vercel / the reverse proxy),
- * then X-Real-IP. Only trustworthy behind a proxy that overwrites these headers.
- */
-export function clientIp(headers: HeaderBag): string {
-  const forwarded = header(headers, 'x-forwarded-for')?.split(',')[0]?.trim();
-  if (forwarded) return forwarded;
-  return header(headers, 'x-real-ip')?.trim() || 'unknown';
 }
 
 /** Same-origin path to go to after login; anything else falls back to `/app`. */

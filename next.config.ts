@@ -7,6 +7,10 @@ getEnv();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // forbidden() -> real HTTP 403 for pages a member's role may not open (app/forbidden.tsx).
+    authInterrupts: true,
+  },
 };
 
 export default nextConfig;

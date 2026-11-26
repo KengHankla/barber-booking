@@ -42,6 +42,16 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, NEXTAUTH_URL: 'not a url' })).toThrow(/NEXTAUTH_URL/);
   });
 
+  it('TRUST_PROXY defaults to "none" and accepts only none | vercel | hops:1-10', () => {
+    expect(parseEnv(valid).TRUST_PROXY).toBe('none');
+    for (const ok of ['none', 'vercel', 'hops:1', 'hops:10']) {
+      expect(parseEnv({ ...valid, TRUST_PROXY: ok }).TRUST_PROXY).toBe(ok);
+    }
+    for (const bad of ['true', 'hops:0', 'hops:11', 'x-forwarded-for']) {
+      expect(() => parseEnv({ ...valid, TRUST_PROXY: bad })).toThrow(/TRUST_PROXY/);
+    }
+  });
+
   it('rejects non-postgres URLs and short secrets without echoing the values', () => {
     const badUrl = 'mysql://user:topsecretpw@localhost/db';
     const shortSecret = 'short-secret-value';

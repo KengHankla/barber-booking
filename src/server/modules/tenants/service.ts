@@ -1,8 +1,11 @@
 import { th } from '@/i18n/th';
 import { AppError, fromZodError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import type { Clock } from '@/server/adapters/clock';
+import { UNKNOWN_IP } from '@/server/auth/client-ip';
 import { hashPassword } from '@/server/auth/password';
 import { isPgError, PG_ERROR } from '@/server/db/errors';
+import { consumeRateLimit, type RateLimitRule } from '@/server/modules/auth/rate-limit';
 import { findTenantBySlug } from './lookup';
 import { insertShopWithOwner, type RegistrationDb } from './registration';
 import { signupSchema, slugSchema, suggestSlug } from './schema';
@@ -12,7 +15,13 @@ import { signupSchema, slugSchema, suggestSlug } from './schema';
 export interface TenantsDeps {
   /** System DB handle; defaults to the shared system client. Integration tests inject theirs. */
   db?: RegistrationDb;
+  /** Client IP (from clientIp()); enables the per-IP signup limit. */
+  ip?: string;
+  clock?: Clock;
 }
+
+/** Per IP; counts only requests that pass validation (the expensive ones). */
+export const SIGNUP_IP_RATE_LIMIT: RateLimitRule = { limit: 5, windowSeconds: 60 * 60 };
 
 export interface SignUpResult {
   tenantId: string;
@@ -30,6 +39,12 @@ export async function signUp(raw: unknown, deps: TenantsDeps = {}): Promise<Sign
   const parsed = signupSchema.safeParse(raw);
   if (!parsed.success) throw fromZodError(parsed.error);
   const input = parsed.data;
+
+  // Unknown IP (TRUST_PROXY=none): skip rather than share one bucket between all visitors.
+  if (deps.ip && deps.ip !== UNKNOWN_IP) {
+    const limit = await consumeRateLimit(`signup:${deps.ip}`, SIGNUP_IP_RATE_LIMIT, deps);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED');
+  }
 
   const passwordHash = await hashPassword(input.password);
   try {

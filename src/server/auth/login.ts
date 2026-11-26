@@ -8,20 +8,28 @@ import {
   peekRateLimit,
   resetRateLimit,
   type RateLimitRule,
+  type RateLimitStatus,
 } from '@/server/modules/auth/rate-limit';
+import { UNKNOWN_IP } from './client-ip';
 import { verifyAgainstDummy, verifyPassword } from './password';
 
 /**
  * Credentials check for Auth.js (US-02, ADR-0006). Reads password_hash through the SYSTEM client
  * (app_rw has no privilege on that column).
  *
- * Rate limit: every attempt counts against `login:{ip}:{email}`; a success clears the key. Once
- * the limit is reached, even the right password is refused until the window ends. The same
+ * Rate limit, both checked before argon2 runs: every attempt counts against `login-ip:{ip}`
+ * (password spraying across accounts) and `login:{ip}:{email}` (guessing one account). A success
+ * clears only the IP+email key. Once a limit is reached, even the right password is refused
+ * until the window ends. When the IP is unknown (TRUST_PROXY=none) the IP-only limit is skipped:
+ * one shared bucket would let anyone block every login. The same
  * "invalid" answer is returned for an unknown email and a wrong password, and an unknown email
  * still runs one argon2 verification so timing does not reveal accounts.
  */
 
 export const LOGIN_RATE_LIMIT: RateLimitRule = { limit: 5, windowSeconds: 15 * 60 };
+export const LOGIN_IP_RATE_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 15 * 60 };
+
+const ipKey = (ip: string) => `login-ip:${ip}`;
 
 const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 128;
@@ -53,6 +61,12 @@ export async function authenticate(
     return { ok: false, reason: 'invalid' };
   }
 
+  if (input.ip !== UNKNOWN_IP) {
+    const perIp = await consumeRateLimit(ipKey(input.ip), LOGIN_IP_RATE_LIMIT, deps);
+    if (!perIp.allowed) {
+      return { ok: false, reason: 'rate_limited', retryAfterSeconds: perIp.retryAfterSeconds };
+    }
+  }
   const key = loginRateLimitKey(input.ip, email);
   const limit = await consumeRateLimit(key, LOGIN_RATE_LIMIT, deps);
   if (!limit.allowed) {
@@ -75,7 +89,18 @@ export async function authenticate(
   return { ok: true, userId: user.id };
 }
 
-/** Whether the next attempt for this IP+email would be refused (used to answer HTTP 429). */
-export function loginRateLimitStatus(input: { email: string; ip: string }, deps: LoginDeps = {}) {
-  return peekRateLimit(loginRateLimitKey(input.ip, input.email), LOGIN_RATE_LIMIT, deps);
+/** Whether the next attempt from this IP for this email would be refused (HTTP 429). */
+export async function loginRateLimitStatus(
+  input: { email: string; ip: string },
+  deps: LoginDeps = {},
+): Promise<RateLimitStatus> {
+  const perAccount = await peekRateLimit(
+    loginRateLimitKey(input.ip, input.email),
+    LOGIN_RATE_LIMIT,
+    deps,
+  );
+  if (input.ip === UNKNOWN_IP) return perAccount;
+  const perIp = await peekRateLimit(ipKey(input.ip), LOGIN_IP_RATE_LIMIT, deps);
+  if (perIp.limited && !perAccount.limited) return perIp;
+  return perAccount;
 }

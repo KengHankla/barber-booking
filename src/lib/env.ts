@@ -34,6 +34,17 @@ export const envSchema = z.object({
   NEXTAUTH_URL: z
     .url({ protocol: /^https?$/, error: 'must be an http(s) URL, e.g. https://demo.example' })
     .optional(),
+  /**
+   * Which proxy header carries the client IP for rate limits (src/server/auth/client-ip.ts):
+   * `none` (default, trust no header), `vercel`, or `hops:N` (N trusted proxies append to
+   * X-Forwarded-For). Keep in sync with TRUST_PROXY_PATTERN there.
+   */
+  TRUST_PROXY: z
+    .string()
+    .regex(/^(none|vercel|hops:([1-9]|10))$/, {
+      error: 'must be "none", "vercel" or "hops:N" with N from 1 to 10',
+    })
+    .default('none'),
   /** pino level (src/lib/logger.ts). Default `info`. */
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {

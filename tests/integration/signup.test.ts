@@ -2,7 +2,13 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppError, isAppError } from '@/lib/errors';
 import { memberships, tenants, users } from '@/server/db/schema';
-import { checkSlugAvailability, signUp } from '@/server/modules/tenants/service';
+import { ManualClock } from '@/server/adapters/clock';
+import { UNKNOWN_IP } from '@/server/auth/client-ip';
+import {
+  checkSlugAvailability,
+  SIGNUP_IP_RATE_LIMIT,
+  signUp,
+} from '@/server/modules/tenants/service';
 import { connectSystem, truncateAll } from './helpers';
 
 /** T1.6 / US-01: shop signup through the system client in one transaction. */
@@ -142,5 +148,45 @@ describe('checkSlugAvailability', () => {
       reason: 'invalid',
     });
     expect(await checkSlugAvailability('new-shop', deps)).toEqual({ available: true });
+  });
+});
+
+describe('signUp rate limit per IP', () => {
+  const IP = '203.0.113.20';
+  const nth = (i: number, extra: Record<string, unknown> = {}) =>
+    input({ slug: `limit-shop-${i}`, email: `owner${i}@limit.test`, ...extra });
+
+  it(`allows ${SIGNUP_IP_RATE_LIMIT.limit} signups per IP per hour, then RATE_LIMITED until the window ends`, async () => {
+    expect(SIGNUP_IP_RATE_LIMIT).toEqual({ limit: 5, windowSeconds: 3600 });
+    const clock = new ManualClock(new Date('2026-11-26T10:00:00Z'));
+    const withIp = { ...deps, ip: IP, clock };
+    for (let i = 0; i < SIGNUP_IP_RATE_LIMIT.limit; i++) await signUp(nth(i), withIp);
+
+    const error = await expectAppError(signUp(nth(99), withIp));
+    expect(error.code).toBe('RATE_LIMITED');
+    expect((await counts())!.t).toBe(SIGNUP_IP_RATE_LIMIT.limit);
+
+    // another IP is not affected
+    await signUp(nth(100), { ...deps, ip: '198.51.100.20', clock });
+    clock.advance({ hours: 1 });
+    await signUp(nth(101), withIp);
+  });
+
+  it('invalid input does not use up the quota', async () => {
+    const clock = new ManualClock(new Date('2026-11-26T10:00:00Z'));
+    const withIp = { ...deps, ip: IP, clock };
+    for (let i = 0; i < 10; i++) {
+      expect((await expectAppError(signUp(nth(i, { password: 'short' }), withIp))).code).toBe(
+        'VALIDATION',
+      );
+    }
+    await signUp(nth(0), withIp);
+  });
+
+  it('unknown IP (TRUST_PROXY=none) is not limited as one shared bucket', async () => {
+    const clock = new ManualClock(new Date('2026-11-26T10:00:00Z'));
+    for (let i = 0; i < SIGNUP_IP_RATE_LIMIT.limit + 1; i++) {
+      await signUp(nth(i), { ...deps, ip: UNKNOWN_IP, clock });
+    }
   });
 });
