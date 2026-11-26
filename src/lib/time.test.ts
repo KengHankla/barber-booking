@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   addLocalDays,
   formatInZone,
+  formatLocalDate,
+  formatMinuteOfDay,
   isLocalDate,
   isValidZone,
   listTimeZones,
   localDateOf,
   localDayRangeUtc,
   localMinuteOf,
+  parseMinuteOfDay,
   utcOffsetLabel,
   wallToUtc,
   weekdayOf,
@@ -229,5 +232,50 @@ describe('utcOffsetLabel', () => {
     ['2026-07-01T00:00:00Z', 'UTC', 'UTC+0'],
   ])('%s in %s -> %s', (instant, zone, label) => {
     expect(utcOffsetLabel(new Date(instant), zone)).toBe(label);
+  });
+});
+
+describe('formatMinuteOfDay', () => {
+  it.each([
+    [0, '00:00'],
+    [9 * 60 + 5, '09:05'],
+    [23 * 60 + 59, '23:59'],
+    [1440, '24:00'],
+  ])('%i -> %s', (minute, text) => {
+    expect(formatMinuteOfDay(minute)).toBe(text);
+  });
+
+  it.each([-1, 1441, 1.5, Number.NaN])('rejects %d', (minute) => {
+    expect(() => formatMinuteOfDay(minute)).toThrow(RangeError);
+  });
+});
+
+describe('parseMinuteOfDay', () => {
+  it.each([
+    ['00:00', 0],
+    ['09:30', 570],
+    ['23:59', 1439],
+    ['24:00', 1440],
+    [' 08:15 ', 495],
+  ])('%j -> %i', (text, minute) => {
+    expect(parseMinuteOfDay(text)).toBe(minute);
+  });
+
+  it.each(['', '9:30', '24:01', '25:00', '12:60', '12:5', 'ab:cd', '12-30'])(
+    'rejects %j',
+    (text) => {
+      expect(parseMinuteOfDay(text)).toBeUndefined();
+    },
+  );
+});
+
+describe('formatLocalDate', () => {
+  it('formats a shop-local calendar date with the Buddhist year, independent of any zone', () => {
+    expect(formatLocalDate('2026-12-31')).toBe('31 ธ.ค. 2569');
+    expect(formatLocalDate('2027-01-01', 'dateLong')).toBe('วันศุกร์ที่ 1 มกราคม พ.ศ. 2570');
+  });
+
+  it('rejects an invalid date', () => {
+    expect(() => formatLocalDate('2026-02-29')).toThrow(RangeError);
   });
 });

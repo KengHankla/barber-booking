@@ -62,6 +62,7 @@ const PURE_DOMAIN_FILES = [
   'src/server/modules/**/slots.ts',
   'src/server/modules/**/appointment-state.ts',
   'src/server/modules/availability/types.ts',
+  'src/server/modules/schedule/validation.ts',
   'src/lib/time.ts',
 ];
 const pureDomainMsg =

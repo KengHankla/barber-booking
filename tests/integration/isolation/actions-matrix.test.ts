@@ -52,6 +52,11 @@ const PAGE_ACCESS: Record<string, 'member' | Action> = {
   'src/app/app/[tenantSlug]/page.tsx': 'member',
   'src/app/app/[tenantSlug]/members/page.tsx': 'members.manage',
   'src/app/app/[tenantSlug]/settings/page.tsx': 'settings.manage',
+  'src/app/app/[tenantSlug]/services/page.tsx': 'catalog.manage',
+  'src/app/app/[tenantSlug]/staff/page.tsx': 'catalog.manage',
+  'src/app/app/[tenantSlug]/hours/page.tsx': 'schedule.manage',
+  'src/app/app/[tenantSlug]/staff/[staffId]/schedule/page.tsx': 'schedule.manage',
+  'src/app/app/[tenantSlug]/time-off/page.tsx': 'schedule.manage',
 };
 
 /**
@@ -93,6 +98,18 @@ describe('coverage: every entry point is in the matrix', () => {
         'members.remove',
         'members.revokeInvitation',
         'settings.update',
+        'services.create',
+        'services.update',
+        'services.setActive',
+        'staff.create',
+        'staff.rename',
+        'staff.setActive',
+        'staff.setServices',
+        'staff.linkUser',
+        'schedule.save',
+        'schedule.copy',
+        'timeOff.create',
+        'timeOff.delete',
       ]),
     );
   });

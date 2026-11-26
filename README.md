@@ -63,8 +63,10 @@ Never reuse them anywhere else. Forgotten your changes? `pnpm db:reset && pnpm s
 | Kiwi Cuts Barber (`/kiwi-cuts`) | Pacific/Auckland | Staff | `staff@kiwicuts.example.com` | `demo-staff-pass` |
 
 Log in at http://localhost:3000/login. Owners see the team page (`/app/{shop}/members`), where
-they can create invitation links; staff see only their own appointments area. You can also
-create a new shop at `/signup`.
+they can create invitation links, and manage services (`/services`), providers including ones
+without a login (`/staff`), weekly hours and breaks per provider (`/hours`) and days off
+(`/time-off`); staff see only their own appointments area. You can also create a new shop at
+`/signup`.
 
 ## Scripts
 

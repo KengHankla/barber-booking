@@ -205,3 +205,40 @@ export function utcOffsetLabel(instant: Date, zone: string): string {
   const minutes = abs % 60;
   return `UTC${sign}${Math.floor(abs / 60)}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`;
 }
+
+const CLOCK_TEXT = /^(\d{2}):(\d{2})$/;
+
+/**
+ * Minute of day as a 24-hour wall clock, `HH:MM` (0 -> `00:00`, 1440 -> `24:00`). For working
+ * hours and breaks, which are wall-clock values with no date (ADR-0004).
+ */
+export function formatMinuteOfDay(minute: number): string {
+  if (!Number.isInteger(minute) || minute < 0 || minute > MINUTES_PER_DAY) {
+    throw new RangeError(`minute must be an integer 0-${MINUTES_PER_DAY}`);
+  }
+  const hh = String(Math.floor(minute / 60)).padStart(2, '0');
+  const mm = String(minute % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/** `HH:MM` (00:00-24:00, as `<input type="time">` sends it) -> minute of day; else undefined. */
+export function parseMinuteOfDay(text: string): number | undefined {
+  const match = CLOCK_TEXT.exec(text.trim());
+  if (!match) return undefined;
+  const [hours, minutes] = [Number(match[1]), Number(match[2])];
+  if (minutes > 59) return undefined;
+  const total = hours * 60 + minutes;
+  return total > MINUTES_PER_DAY ? undefined : total;
+}
+
+/**
+ * Formats a shop-local calendar date (`YYYY-MM-DD`, e.g. a day off) for people: Thai, Buddhist
+ * year. The date is already local, so it is formatted at noon UTC in UTC (no zone shift).
+ */
+export function formatLocalDate(
+  date: LocalDate,
+  format: Extract<DisplayFormat, 'date' | 'dateLong'> = 'date',
+): string {
+  const noon = new Date(requireLocalDate(date) + DAY_MS / 2);
+  return formatInZone(noon, 'UTC', format);
+}

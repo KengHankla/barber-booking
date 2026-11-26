@@ -11,6 +11,7 @@ describe('buildNav (screens.md sitemap)', () => {
       'newAppointment',
       'services',
       'members',
+      'staff',
       'hours',
       'holidays',
       'reports',
@@ -18,6 +19,9 @@ describe('buildNav (screens.md sitemap)', () => {
     ]);
     expect(nav[0]!.href).toBe('/app/suaijai');
     expect(nav.find((i) => i.key === 'members')!.href).toBe('/app/suaijai/members');
+    expect(nav.find((i) => i.key === 'staff')!.href).toBe('/app/suaijai/staff');
+    expect(nav.find((i) => i.key === 'hours')!.href).toBe('/app/suaijai/hours');
+    expect(nav.find((i) => i.key === 'holidays')!.href).toBe('/app/suaijai/time-off');
   });
 
   it('staff never sees settings, reports, members or catalog pages', () => {
@@ -33,7 +37,11 @@ describe('buildNav (screens.md sitemap)', () => {
   it('hides pages that are not built yet by default', () => {
     expect(keys(buildNav({ slug: 's', role: 'owner', staffId: null }))).toEqual([
       'appointments',
+      'services',
       'members',
+      'staff',
+      'hours',
+      'holidays',
       'settings',
     ]);
     expect(keys(buildNav({ slug: 's', role: 'staff', staffId: 'x' }))).toEqual(['appointments']);
