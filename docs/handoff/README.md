@@ -17,6 +17,18 @@
 4. คุณบอก Claude ว่า `GPT เสร็จแล้ว`
 5. Claude อ่านรายงาน ตรวจ diff รันชุดตรวจทั้งหมดซ้ำ แล้ว commit หรือเขียนใบงานแก้ (`<ID>-fix1`)
 
+### ส่งงานอัตโนมัติ (Codex CLI)
+
+Claude สั่งงานให้ Codex เองได้จาก terminal โดยไม่ต้องให้คุณพิมพ์:
+
+```
+codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=true -o docs/handoff/reports/<ID>.last.txt "ทำ <ID>"
+```
+
+- ใช้บัญชี ChatGPT เดียวกับแอป desktop (`codex login status`)
+- `network_access=true` เพราะ integration test ต้องต่อ Postgres ที่ localhost
+- คุณยังสั่งเองใน GPT desktop ได้เหมือนเดิมด้วย `ทำงานต่อ`
+
 กฎของ GPT อยู่ใน [AGENTS.md](../../AGENTS.md) (Codex อ่านไฟล์นี้เอง)
 
 ## สถานะใบงาน
