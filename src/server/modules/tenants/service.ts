@@ -10,7 +10,15 @@ import { findTenantBySlug } from './lookup';
 import { insertShopWithOwner, type RegistrationDb } from './registration';
 import { signupSchema, slugSchema, suggestSlug } from './schema';
 
-/** Tenants module entry point (US-01). */
+/** Tenants module entry point (US-01, US-09). */
+
+export {
+  getShopSettings,
+  updateShopSettings,
+  type ShopSettings,
+  type ShopSettingsDeps,
+  type UpcomingAppointmentsCheck,
+} from './settings';
 
 export interface TenantsDeps {
   /** System DB handle; defaults to the shared system client. Integration tests inject theirs. */

@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -25,6 +26,7 @@
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
     "drizzle-orm": "0.45.4",
+    "luxon": "3.7.2",
     "next": "16.4.6",
     "next-auth": "4.24.15",
     "pino": "10.4.0",
@@ -34,9 +36,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/luxon": "3.7.6",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "4.1.12",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",

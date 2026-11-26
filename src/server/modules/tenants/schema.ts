@@ -39,12 +39,14 @@ export const timezoneSchema = z
   .string({ error: t.timezoneInvalid })
   .refine(isValidZone, { error: t.timezoneInvalid });
 
+export const shopNameSchema = z
+  .string({ error: t.shopNameRequired })
+  .trim()
+  .min(1, { error: t.shopNameRequired })
+  .max(SHOP_NAME_MAX_LENGTH, { error: t.shopNameTooLong(SHOP_NAME_MAX_LENGTH) });
+
 export const signupSchema = z.object({
-  shopName: z
-    .string({ error: t.shopNameRequired })
-    .trim()
-    .min(1, { error: t.shopNameRequired })
-    .max(SHOP_NAME_MAX_LENGTH, { error: t.shopNameTooLong(SHOP_NAME_MAX_LENGTH) }),
+  shopName: shopNameSchema,
   ownerName: z
     .string({ error: t.ownerNameRequired })
     .trim()
@@ -58,6 +60,17 @@ export const signupSchema = z.object({
 
 export type SignupInput = z.input<typeof signupSchema>;
 export type Signup = z.output<typeof signupSchema>;
+
+/**
+ * Shop settings the Owner may edit (US-09, T2.6): name and timezone only. Slug and currency are
+ * not editable (no column grant either); booking time policy is system-wide config (10.1).
+ */
+export const shopSettingsSchema = z.object({
+  name: shopNameSchema,
+  timezone: timezoneSchema,
+});
+
+export type ShopSettingsInput = z.input<typeof shopSettingsSchema>;
 
 /** Next slug to offer when one is taken: `name` -> `name-2`, `name-2` -> `name-3`. */
 export function suggestSlug(slug: string): string {

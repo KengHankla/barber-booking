@@ -51,6 +51,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
 const PAGE_ACCESS: Record<string, 'member' | Action> = {
   'src/app/app/[tenantSlug]/page.tsx': 'member',
   'src/app/app/[tenantSlug]/members/page.tsx': 'members.manage',
+  'src/app/app/[tenantSlug]/settings/page.tsx': 'settings.manage',
 };
 
 /**
@@ -91,6 +92,7 @@ describe('coverage: every entry point is in the matrix', () => {
         'members.changeRole',
         'members.remove',
         'members.revokeInvitation',
+        'settings.update',
       ]),
     );
   });

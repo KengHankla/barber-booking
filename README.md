@@ -89,13 +89,28 @@ again afterwards.
 
 See `.env.example`. Required: `DATABASE_URL` (role `app_rw`), `DATABASE_SYSTEM_URL` (table
 owner), `AUTH_SECRET`, `LINK_SECRET` (both at least 32 characters). Optional: `NEXTAUTH_URL`
-(public URL, required in production outside Vercel), `TRUST_PROXY`, `LOG_LEVEL`. The app refuses
+(public URL, required in production outside Vercel), `TRUST_PROXY`, `LOG_LEVEL`, `BOOKING_*`. The app refuses
 to start with a message naming any invalid variable.
 
 `TRUST_PROXY` decides where the client IP for rate limits comes from: `none` (default, trust no
 header; per-IP limits are skipped and only the per-account login limit applies), `vercel` (use
 the headers Vercel sets), or `hops:N` (behind N reverse proxies that append to
 X-Forwarded-For). Set it in production, otherwise login and signup lose their per-IP limits.
+
+Booking time policy is one set of values for the whole system (no per-shop settings in the MVP).
+All optional; an out-of-range value stops the app from starting:
+
+| Variable                        | Default | Allowed               | Meaning                                        |
+| ------------------------------- | ------- | --------------------- | ---------------------------------------------- |
+| `BOOKING_HOLD_MINUTES`          | 10      | 1-60                  | How long an unpaid deposit hold keeps a slot   |
+| `BOOKING_REMINDER_HOURS_BEFORE` | 24      | 1-168                 | Reminder email before the appointment          |
+| `BOOKING_CANCEL_DEADLINE_HOURS` | 24      | 0-168                 | Free cancellation until this many hours before |
+| `BOOKING_MIN_NOTICE_MINUTES`    | 120     | 0-10080               | Earliest online booking from now               |
+| `BOOKING_MAX_ADVANCE_DAYS`      | 60      | 1-365                 | Latest online booking date                     |
+| `BOOKING_SLOT_STEP_MINUTES`     | 30      | 5, 10, 15, 20, 30, 60 | Slot grid, counted from local midnight         |
+
+The code reads them only through `getBookingPolicy(tenantId)` in
+`src/server/config/booking-policy.ts`; the slot engine receives the policy as a parameter.
 
 ## How tenant isolation works
 
@@ -116,6 +131,7 @@ Design docs: `docs/architecture.md`, `docs/schema.md`, `docs/adr/`.
 src/app/            routes: (auth) signup/login/invite, app/[tenantSlug] dashboard, api
 src/server/auth/    Auth.js config, session, RBAC policy, tenant context, tenantAction
 src/server/modules/ business modules (tenants, memberships, auth rate limit)
+src/server/config/  booking time policy (from BOOKING_* env)
 src/server/db/      Drizzle schema, clients, withTenant, seed
 src/lib/            env, errors, signed links, ids, logger, time
 drizzle/            SQL migrations (generated + custom RLS)

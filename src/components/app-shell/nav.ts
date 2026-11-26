@@ -58,7 +58,7 @@ const DEFINITIONS: NavDefinition[] = [
     key: 'settings',
     path: '/settings',
     permission: 'settings.manage',
-    ready: false,
+    ready: true,
     primary: false,
   },
 ];

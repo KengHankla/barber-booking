@@ -12,6 +12,15 @@ export default defineConfig({
   test: {
     // Keep test output readable; tests that check logging set their own level.
     env: { LOG_LEVEL: 'silent' },
+    // `pnpm test:coverage`. Pure domain code carries a branch target (T2.8: slot engine > 95%).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      reporter: ['text-summary', 'text'],
+      thresholds: {
+        'src/server/modules/availability/slots.ts': { branches: 95, statements: 95 },
+      },
+    },
     projects: [
       {
         extends: true,

@@ -35,7 +35,16 @@ afterAll(async () => {
 const asA = <T>(fn: Parameters<typeof runWithTenant<T>>[2]) =>
   runWithTenant(app.db, { tenantId: A.tenantId }, fn);
 
-const TENANT_TABLES = ['memberships', 'invitations', 'staff'];
+const TENANT_TABLES = [
+  'memberships',
+  'invitations',
+  'staff',
+  'services',
+  'staff_services',
+  'working_hours',
+  'staff_breaks',
+  'time_off',
+];
 
 describe('(a) guard: every table with tenant_id has RLS and a policy', () => {
   it('finds no unprotected tenant table', async () => {

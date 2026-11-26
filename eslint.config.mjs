@@ -36,10 +36,39 @@ const NO_PARENT_RELATIVE = {
     'Use the "@/..." alias for imports outside the current folder (keeps layer rules enforceable).',
 };
 
-/** @param {{ group: string[]; message: string }[]} patterns */
-const restrict = (patterns) => ({
-  'no-restricted-imports': ['error', { patterns: [NO_PARENT_RELATIVE, ...patterns] }],
+// Luxon is wrapped by src/lib/time.ts only (ADR-0004), so the library can be swapped there.
+const LUXON_ONLY_IN_TIME = {
+  name: 'luxon',
+  message: 'Use @/lib/time; Luxon is wrapped there only (ADR-0004).',
+};
+
+/**
+ * @param {{ group: string[]; message: string }[]} patterns
+ * @param {{ allowLuxon?: boolean }} [options]
+ */
+const restrict = (patterns, { allowLuxon = false } = {}) => ({
+  'no-restricted-imports': [
+    'error',
+    {
+      paths: allowLuxon ? [] : [LUXON_ONLY_IN_TIME],
+      patterns: [NO_PARENT_RELATIVE, ...patterns],
+    },
+  ],
 });
+
+// Pure domain code (architecture.md sections 3 and 10.1): no I/O and no runtime config. It gets
+// BookingPolicy, the clock value and data as parameters; `import type` is fine.
+const PURE_DOMAIN_FILES = [
+  'src/server/modules/**/slots.ts',
+  'src/server/modules/**/appointment-state.ts',
+  'src/server/modules/availability/types.ts',
+  'src/lib/time.ts',
+];
+const pureDomainMsg =
+  'Pure domain code takes BookingPolicy/data as parameters: only `import type` from server/config, server/db or server/adapters (architecture.md 10.1).';
+
+const dateFormatMsg =
+  'Format dates only through formatInZone in @/lib/time (fixed th-TH Buddhist locale, ADR-0004). Numbers/money: Intl.NumberFormat.';
 
 const dbOnlyInModulesMsg =
   'Only server/modules/** and server/jobs/** may import server/db (architecture.md section 3).';
@@ -57,6 +86,21 @@ export default defineConfig([
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
+    },
+  },
+
+  // Everywhere (src, scripts, tests): no Luxon outside lib/time.ts and no ad-hoc date formatting.
+  {
+    files: ['**/*.{ts,tsx,mts}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [LUXON_ONLY_IN_TIME] }],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Intl', property: 'DateTimeFormat', message: dateFormatMsg },
+        { property: 'toLocaleDateString', message: dateFormatMsg },
+        { property: 'toLocaleTimeString', message: dateFormatMsg },
+        { property: 'toLocaleString', message: dateFormatMsg },
       ],
     },
   },
@@ -167,5 +211,33 @@ export default defineConfig([
         message: 'server/auth uses the system client; tenant data goes through a module service.',
       },
     ]),
+  },
+
+  // The single time module may use Luxon and Intl.DateTimeFormat.
+  {
+    files: ['src/lib/time.ts'],
+    rules: {
+      ...restrict([{ group: DB_ANY, message: dbOnlyInModulesMsg }], { allowLuxon: true }),
+      'no-restricted-properties': 'off',
+    },
+  },
+
+  // Pure domain: runtime imports of config/db/adapters are errors, type imports are allowed.
+  {
+    files: PURE_DOMAIN_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/server/config', '@/server/config/**', ...DB_ANY, '@/server/adapters/**'],
+              allowTypeImports: true,
+              message: pureDomainMsg,
+            },
+          ],
+        },
+      ],
+    },
   },
 ]);

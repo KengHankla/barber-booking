@@ -34,6 +34,7 @@ describe('buildNav (screens.md sitemap)', () => {
     expect(keys(buildNav({ slug: 's', role: 'owner', staffId: null }))).toEqual([
       'appointments',
       'members',
+      'settings',
     ]);
     expect(keys(buildNav({ slug: 's', role: 'staff', staffId: 'x' }))).toEqual(['appointments']);
   });
