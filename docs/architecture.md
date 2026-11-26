@@ -71,9 +71,9 @@ Adapters (email, payment, clock)                    ← interface + implementati
 ```
 
 กฎ dependency (บังคับด้วย ESLint `no-restricted-imports`):
-- `app/**` เรียกได้เฉพาะ `server/modules/*/service` และ schema ของ Zod
+- `app/**` เรียกได้เฉพาะ `server/modules/*/service` และ schema ของ Zod รวมถึง helper ของ entry point ใน `server/auth/{session,tenant-context,tenant-action,policy}` (สร้าง context/ตรวจสิทธิ์เพื่อเลือกสิ่งที่จะ render); route ของ Auth.js import `server/auth/config` ได้เพิ่ม
 - เฉพาะ `server/modules/**` และ `server/jobs/**` import `server/db` ได้
-- `server/db/system.ts` (client ที่ข้าม RLS) import ได้เฉพาะ allowlist: `server/auth/**`, `server/modules/tenants/lookup.ts`, `server/jobs/**`, webhook handler
+- `server/db/system.ts` (client ที่ข้าม RLS) import ได้เฉพาะ allowlist: `server/auth/**`, `server/modules/tenants/lookup.ts`, `server/modules/tenants/registration.ts` (สมัครร้าน: ยังไม่มี tenant context และ `app_rw` ไม่มี INSERT บน tenants/users), `server/modules/memberships/acceptance.ts` (รับคำเชิญ: link คือ credential, ไม่มี tenant context), `server/modules/auth/rate-limit.ts` (ตาราง SYS), `server/jobs/**`, webhook handler; ไฟล์ใน allowlist ต้องเล็กและทำเฉพาะงานนั้น การเพิ่มไฟล์ต้องผ่าน review ของ dev-lead และมี case ใน `tests/unit/import-boundaries.test.ts`
 
 | โมดูล | หน้าที่ | Story |
 |---|---|---|

@@ -267,10 +267,31 @@ describe('member management (T1.11)', () => {
     await changeMemberRole(owner, { membershipId: second.membershipId, role: 'owner' });
     const first = await ownerMembershipId();
 
-    const results = await Promise.allSettled([
-      changeMemberRole(owner, { membershipId: first, role: 'staff' }),
-      changeMemberRole(owner, { membershipId: second.membershipId, role: 'staff' }),
-    ]);
+    // Barrier: hold row locks on both owner memberships so both demotions are in flight at the
+    // same time (without the tenant lock, both would count 2 owners, then wait on the UPDATE).
+    // Released only once both app_rw transactions are waiting on a lock. Without this the two
+    // calls tend to run one after the other and the test cannot catch a missing tenant lock.
+    let demotions!: Promise<PromiseSettledResult<void>[]>;
+    let bothWaiting = false;
+    await system.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select id from memberships where tenant_id = ${owner.tenantId} and role = 'owner' for update`,
+      );
+      demotions = Promise.allSettled([
+        changeMemberRole(owner, { membershipId: first, role: 'staff' }),
+        changeMemberRole(owner, { membershipId: second.membershipId, role: 'staff' }),
+      ]);
+      for (let i = 0; i < 500 && !bothWaiting; i++) {
+        const [row] = await system.db.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_stat_activity
+              where usename = 'app_rw' and wait_event_type = 'Lock'`,
+        );
+        bothWaiting = (row?.n ?? 0) >= 2;
+        if (!bothWaiting) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    });
+    const results = await demotions;
+    expect(bothWaiting, 'both demotions should have been blocked at the barrier').toBe(true);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await owners(owner.tenantId)).toBe(1);
   });
