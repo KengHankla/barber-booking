@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, parseEnv } from './env';
+
+const valid = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://app_rw:pw@localhost:5432/barber',
+  DATABASE_SYSTEM_URL: 'postgresql://postgres:pw@localhost:5432/barber',
+  AUTH_SECRET: 'a'.repeat(32),
+  LINK_SECRET: 'b'.repeat(32),
+};
+
+describe('parseEnv', () => {
+  it('parses a valid environment', () => {
+    const env = parseEnv(valid);
+    expect(env.DATABASE_URL).toBe(valid.DATABASE_URL);
+    expect(env.NODE_ENV).toBe('test');
+  });
+
+  it('defaults NODE_ENV to development', () => {
+    const { NODE_ENV: _omit, ...rest } = valid;
+    expect(parseEnv(rest).NODE_ENV).toBe('development');
+  });
+
+  it('names every missing variable', () => {
+    const { DATABASE_URL: _a, LINK_SECRET: _b, ...rest } = valid;
+    expect(() => parseEnv(rest)).toThrow(EnvError);
+    expect(() => parseEnv(rest)).toThrow(/DATABASE_URL: is required/);
+    expect(() => parseEnv(rest)).toThrow(/LINK_SECRET: is required/);
+  });
+
+  it('rejects non-postgres URLs and short secrets without echoing the values', () => {
+    const badUrl = 'mysql://user:topsecretpw@localhost/db';
+    const shortSecret = 'short-secret-value';
+    let message = '';
+    try {
+      parseEnv({ ...valid, DATABASE_URL: badUrl, AUTH_SECRET: shortSecret });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toMatch(/DATABASE_URL: must be a postgres:\/\/ connection URL/);
+    expect(message).toMatch(/AUTH_SECRET: must be at least 32 characters/);
+    expect(message).not.toContain('topsecretpw');
+    expect(message).not.toContain(shortSecret);
+  });
+});

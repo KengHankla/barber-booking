@@ -1,0 +1,78 @@
+import { z } from 'zod';
+
+/**
+ * Server environment, validated once with Zod.
+ *
+ * Invalid or missing values throw `EnvError` whose message names each bad variable and the reason
+ * but never echoes the value (values may be secrets). `next.config.ts` calls `getEnv()` so
+ * `next dev` / `next build` / `next start` refuse to start with a clear message.
+ */
+
+const postgresUrl = z.url({
+  protocol: /^postgres(ql)?$/,
+  error: 'must be a postgres:// connection URL',
+});
+
+const secret = z
+  .string({ error: 'is required' })
+  .min(32, { error: 'must be at least 32 characters (generate with: openssl rand -base64 48)' });
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** App connection as role `app_rw` (NOBYPASSRLS). Used by `withTenant`. */
+  DATABASE_URL: postgresUrl,
+  /** Table-owner connection: migrations and the allowlisted system client (bypasses RLS). */
+  DATABASE_SYSTEM_URL: postgresUrl,
+  /** Auth.js JWT secret (ADR-0006). */
+  AUTH_SECRET: secret,
+  /** HMAC key for customer/invitation links (ADR-0006). */
+  LINK_SECRET: secret,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Subset needed by DB scripts (migrate/reset), so they can run without app secrets. */
+export const dbEnvSchema = envSchema.pick({
+  NODE_ENV: true,
+  DATABASE_URL: true,
+  DATABASE_SYSTEM_URL: true,
+});
+
+export type DbEnv = z.infer<typeof dbEnvSchema>;
+
+export class EnvError extends Error {
+  override name = 'EnvError';
+}
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  return parseWith(envSchema, source);
+}
+
+export function parseDbEnv(source: Record<string, string | undefined>): DbEnv {
+  return parseWith(dbEnvSchema, source);
+}
+
+function parseWith<S extends z.ZodType>(
+  schema: S,
+  source: Record<string, string | undefined>,
+): z.infer<S> {
+  const result = schema.safeParse(source);
+  if (result.success) return result.data;
+
+  const lines = result.error.issues.map((issue) => {
+    const key = issue.path.join('.') || '(root)';
+    const message = issue.code === 'invalid_type' ? 'is required' : issue.message;
+    return `  - ${key}: ${message}`;
+  });
+  throw new EnvError(
+    `Invalid environment variables:\n${lines.join('\n')}\nSee .env.example for the expected variables.`,
+  );
+}
+
+let cached: Env | undefined;
+
+/** Parsed env, cached after the first successful call. Lazy so pure unit tests need no env. */
+export function getEnv(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
+}

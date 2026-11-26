@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: barber
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d barber"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    # Throwaway values for the ephemeral CI database only. Not real secrets.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://app_rw:ci-app-rw-password@localhost:5432/barber
+      DATABASE_SYSTEM_URL: postgres://postgres:postgres@localhost:5432/barber
+      AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-else
+      LINK_SECRET: ci-only-link-secret-not-used-anywhere-else
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Migrate (twice, must be idempotent)
+        run: pnpm db:migrate && pnpm db:migrate
+
+      # Runs as app_rw (DATABASE_URL), so RLS is really exercised (ADR-0003).
+      - name: Integration tests
+        run: pnpm test:integration
+
+      - name: Build
+        run: pnpm build
