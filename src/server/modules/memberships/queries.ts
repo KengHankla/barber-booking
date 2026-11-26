@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { memberships, staff, type MemberRole } from '@/server/db/schema';
+import { memberships, staff, users, type MemberRole } from '@/server/db/schema';
 import { withTenant, type TenantTx } from '@/server/db/tenant';
 
 /**
@@ -9,6 +9,8 @@ import { withTenant, type TenantTx } from '@/server/db/tenant';
 
 export interface MemberContext {
   role: MemberRole;
+  /** Display name of the user (users.name, a column app_rw may read). */
+  userName: string;
   /** The provider row linked to this user in the tenant; null if not linked. */
   staffId: string | null;
 }
@@ -18,8 +20,9 @@ export async function findMemberContext(
   userId: string,
 ): Promise<MemberContext | null> {
   const [membership] = await tx
-    .select({ role: memberships.role })
+    .select({ role: memberships.role, userName: users.name })
     .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
     .where(eq(memberships.userId, userId))
     .limit(1);
   if (!membership) return null;
@@ -29,7 +32,7 @@ export async function findMemberContext(
     .from(staff)
     .where(eq(staff.userId, userId))
     .limit(1);
-  return { role: membership.role, staffId: provider?.id ?? null };
+  return { role: membership.role, userName: membership.userName, staffId: provider?.id ?? null };
 }
 
 /** Membership of `userId` in `tenantId`, loaded fresh (role changes apply on the next request). */

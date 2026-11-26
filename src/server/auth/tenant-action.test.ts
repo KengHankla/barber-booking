@@ -12,6 +12,7 @@ const ctxFor = (role: 'owner' | 'staff', staffId: string | null = null): Resolve
   userId: USER,
   role,
   staffId,
+  userName: 'Somchai',
   tenant: { id: TENANT, slug: 'shop-a', name: 'Shop A', timezone: 'Asia/Bangkok' },
 });
 

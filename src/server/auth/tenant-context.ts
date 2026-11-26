@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { z } from 'zod';
 import { memberships, tenants, type MemberRole } from '@/server/db/schema';
 import { getSystemDb } from '@/server/db/system';
@@ -17,6 +18,7 @@ export interface ResolvedTenantContext extends TenantContext {
   readonly userId: string;
   readonly role: MemberRole;
   readonly staffId: string | null;
+  readonly userName: string;
   readonly tenant: TenantIdentity;
 }
 
@@ -32,19 +34,27 @@ export async function resolveTenantContext(
   if (!tenant) return null;
   const member = await loadMemberContext(tenant.id, userId);
   if (!member) return null;
-  return { tenantId: tenant.id, userId, role: member.role, staffId: member.staffId, tenant };
+  return {
+    tenantId: tenant.id,
+    userId,
+    role: member.role,
+    staffId: member.staffId,
+    userName: member.userName,
+    tenant,
+  };
 }
 
 /**
  * For pages under `/app/{tenantSlug}`: not logged in -> redirect to /login; not a member (or no
  * such shop) -> 404.
  */
-export async function requireTenantContext(slug: string): Promise<ResolvedTenantContext> {
+export const requireTenantContext = cache(async (slug: string): Promise<ResolvedTenantContext> => {
+  // cache(): layout and page of one request share a single lookup (fresh per request).
   const userId = await requireSessionUserId(`/app/${encodeURIComponent(slug)}`);
   const ctx = await resolveTenantContext(userId, slug);
   if (!ctx) notFound();
   return ctx;
-}
+});
 
 export interface UserShop {
   slug: string;

@@ -20,10 +20,10 @@
   --color-info: #1f5fd1;
   --color-info-bg: #e6eefb;
 
-  /* Fonts are not self-hosted yet: the stack falls back to installed Thai fonts. */
+  /* --font-plex-sans-thai is set by next/font in app/layout.tsx (self-hosted). */
   --font-sans:
-    'IBM Plex Sans Thai', 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI',
-    sans-serif;
+    var(--font-plex-sans-thai), 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Sarabun', system-ui,
+    -apple-system, 'Segoe UI', sans-serif;
   --text-display: 28px;
   --text-h1: 22px;
   --text-h2: 18px;

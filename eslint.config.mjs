@@ -20,12 +20,14 @@ const MODULE_ENTRY_ONLY = [
   '!@/server/modules/*/service',
   '!@/server/modules/*/schema',
 ];
-// Auth helpers pages/actions may call: session, dashboard tenant context, tenantAction wrapper.
+// Auth helpers pages/actions may call: session, dashboard tenant context, tenantAction wrapper,
+// and the pure RBAC policy (to choose what to render).
 const AUTH_HELPERS_ONLY = [
   '@/server/auth/*',
   '!@/server/auth/session',
   '!@/server/auth/tenant-context',
   '!@/server/auth/tenant-action',
+  '!@/server/auth/policy',
 ];
 const NO_PARENT_RELATIVE = {
   group: ['../*', '../**'],
@@ -78,7 +80,7 @@ export default defineConfig([
           ...AUTH_HELPERS_ONLY,
         ],
         message:
-          'app/** may import only server/modules/*/{service,schema} and server/auth/{session,tenant-context,tenant-action} (architecture.md section 3).',
+          'app/** may import only server/modules/*/{service,schema} and server/auth/{session,tenant-context,tenant-action,policy} (architecture.md section 3).',
       },
     ]),
   },
@@ -131,10 +133,14 @@ export default defineConfig([
       },
     ]),
   },
-  // System-client allowlist inside modules: signup writes (no tenant context yet, app_rw cannot
-  // insert tenants/users) and rate-limit counters (SYS table). Not the app_rw client.
+  // System-client allowlist inside modules: signup writes and invitation acceptance (no tenant
+  // context yet, app_rw cannot insert tenants/users) and rate-limit counters (SYS table).
   {
-    files: ['src/server/modules/tenants/registration.ts', 'src/server/modules/auth/rate-limit.ts'],
+    files: [
+      'src/server/modules/tenants/registration.ts',
+      'src/server/modules/auth/rate-limit.ts',
+      'src/server/modules/memberships/acceptance.ts',
+    ],
     rules: restrict([
       {
         group: ['@/server/db/client'],

@@ -1,0 +1,224 @@
+/* Mobile first (360px), sidebar from 1024px (design-tokens.md section 6). */
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'top'
+    'main';
+}
+
+.withTabs {
+  /* keep focused elements clear of the fixed tab bar */
+  scroll-padding-bottom: 72px;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+.topBar {
+  grid-area: top;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shopName {
+  font-weight: 600;
+  font-size: var(--text-h2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.userMeta {
+  color: var(--color-ink-600);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.menu {
+  position: relative;
+}
+
+.menuButton {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-primary-600);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.menuButton::-webkit-details-marker {
+  display: none;
+}
+
+.menuPanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 20;
+  width: min(280px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px rgb(31 26 29 / 0.16);
+}
+
+.sidebar {
+  display: none;
+}
+
+.sideList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sideLink {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-900);
+  text-decoration: none;
+}
+
+.sideLink:hover {
+  background: var(--color-primary-100);
+}
+
+.sideLink[aria-current='page'] {
+  background: var(--color-primary-100);
+  color: var(--color-primary-700);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--color-primary-600);
+}
+
+.menuFooter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.menuFooter a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+}
+
+.main {
+  grid-area: main;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+  outline: none;
+}
+
+.tabBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  background: var(--color-surface);
+  box-shadow: 0 -4px 16px rgb(31 26 29 / 0.16);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+
+.tabList li {
+  flex: 1;
+}
+
+.tabLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: var(--space-2);
+  color: var(--color-ink-600);
+  text-decoration: none;
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.tabLink[aria-current='page'] {
+  color: var(--color-primary-700);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 var(--color-primary-600);
+}
+
+@media (min-width: 768px) {
+  .main {
+    padding: var(--space-6) var(--space-6) var(--space-10);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell,
+  .withTabs {
+    padding-bottom: 0;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-areas:
+      'top top'
+      'side main';
+  }
+
+  .menu,
+  .tabBar {
+    display: none;
+  }
+
+  .sidebar {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: sticky;
+    top: 61px;
+    align-self: start;
+    height: calc(100dvh - 61px);
+    padding: var(--space-4) var(--space-3);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border-subtle);
+    overflow-y: auto;
+  }
+
+  .main {
+    padding: var(--space-8);
+  }
+}

@@ -26,6 +26,7 @@ const cases: Array<[file: string, specifier: string, allowed: boolean]> = [
   ['src/app/app/[tenantSlug]/page.tsx', '@/server/auth/tenant-context', true],
   ['src/app/app/page.tsx', '@/server/auth/session', true],
   ['src/app/app/[tenantSlug]/members/actions.ts', '@/server/auth/tenant-action', true],
+  ['src/app/app/[tenantSlug]/members/page.tsx', '@/server/auth/policy', true],
   ['src/app/app/page.tsx', '@/server/auth/config', false],
   ['src/app/app/page.tsx', '@/server/auth/login', false],
   ['src/app/app/page.tsx', '@/server/auth/password', false],
@@ -48,6 +49,10 @@ const cases: Array<[file: string, specifier: string, allowed: boolean]> = [
   ['src/server/modules/auth/rate-limit.ts', '@/server/db/system', true],
   ['src/server/modules/auth/rate-limit.ts', '@/server/db/client', false],
   ['src/server/modules/auth/other.ts', '@/server/db/system', false],
+  // invitation acceptance has no tenant context yet (schema.md invitations)
+  ['src/server/modules/memberships/acceptance.ts', '@/server/db/system', true],
+  ['src/server/modules/memberships/acceptance.ts', '@/server/db/client', false],
+  ['src/server/modules/memberships/service.ts', '@/server/db/system', false],
   ['src/server/modules/tenants/registration.ts', '@/server/db/connection', true],
   ['src/server/jobs/tick.ts', '@/server/db/system', true],
   // auth: system client yes, tenant client no

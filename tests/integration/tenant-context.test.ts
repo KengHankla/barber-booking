@@ -39,6 +39,7 @@ describe('resolveTenantContext', () => {
       userId: A.ownerUserId,
       role: 'owner',
       staffId: A.linkedStaffId,
+      userName: 'Owner ctx-shop-a',
       tenant: { id: A.tenantId, slug: 'ctx-shop-a', name: 'Shop ctx-shop-a' },
     });
   });
