@@ -22,8 +22,11 @@
     "db:reset": "tsx scripts/db-reset.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",
+    "next-auth": "4.24.15",
+    "pino": "10.4.0",
     "postgres": "3.4.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",

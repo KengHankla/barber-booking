@@ -1,0 +1,63 @@
+import { asc, eq } from 'drizzle-orm';
+import { notFound } from 'next/navigation';
+import { z } from 'zod';
+import { memberships, tenants, type MemberRole } from '@/server/db/schema';
+import { getSystemDb } from '@/server/db/system';
+import type { TenantContext } from '@/server/modules/_shared/context';
+import { loadMemberContext } from '@/server/modules/memberships/queries';
+import { findTenantBySlug, type TenantIdentity } from '@/server/modules/tenants/lookup';
+import { requireSessionUserId } from './session';
+
+/**
+ * Dashboard tenant context (architecture.md section 5, layer 1): the shop comes from the
+ * `{tenantSlug}` in the path, the role from the membership row in the DB, on every request.
+ */
+
+export interface ResolvedTenantContext extends TenantContext {
+  readonly userId: string;
+  readonly role: MemberRole;
+  readonly staffId: string | null;
+  readonly tenant: TenantIdentity;
+}
+
+const slugShape = z.string().min(3).max(40);
+
+/** null = no such shop or not a member (callers answer 404, never 403, to hide existence). */
+export async function resolveTenantContext(
+  userId: string,
+  slug: string,
+): Promise<ResolvedTenantContext | null> {
+  if (!slugShape.safeParse(slug).success || !z.uuid().safeParse(userId).success) return null;
+  const tenant = await findTenantBySlug(slug);
+  if (!tenant) return null;
+  const member = await loadMemberContext(tenant.id, userId);
+  if (!member) return null;
+  return { tenantId: tenant.id, userId, role: member.role, staffId: member.staffId, tenant };
+}
+
+/**
+ * For pages under `/app/{tenantSlug}`: not logged in -> redirect to /login; not a member (or no
+ * such shop) -> 404.
+ */
+export async function requireTenantContext(slug: string): Promise<ResolvedTenantContext> {
+  const userId = await requireSessionUserId(`/app/${encodeURIComponent(slug)}`);
+  const ctx = await resolveTenantContext(userId, slug);
+  if (!ctx) notFound();
+  return ctx;
+}
+
+export interface UserShop {
+  slug: string;
+  name: string;
+  role: MemberRole;
+}
+
+/** Shops the user belongs to (for `/app`). Cross-tenant by nature, so the system client. */
+export async function listUserShops(userId: string): Promise<UserShop[]> {
+  return getSystemDb()
+    .select({ slug: tenants.slug, name: tenants.name, role: memberships.role })
+    .from(memberships)
+    .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+    .where(eq(memberships.userId, userId))
+    .orderBy(asc(tenants.name));
+}

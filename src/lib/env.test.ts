@@ -28,6 +28,20 @@ describe('parseEnv', () => {
     expect(() => parseEnv(rest)).toThrow(/LINK_SECRET: is required/);
   });
 
+  it('accepts an optional LOG_LEVEL and rejects unknown levels', () => {
+    expect(parseEnv(valid).LOG_LEVEL).toBeUndefined();
+    expect(parseEnv({ ...valid, LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');
+    expect(() => parseEnv({ ...valid, LOG_LEVEL: 'loud' })).toThrow(/LOG_LEVEL/);
+  });
+
+  it('accepts an optional NEXTAUTH_URL that must be an http(s) URL', () => {
+    expect(parseEnv(valid).NEXTAUTH_URL).toBeUndefined();
+    expect(parseEnv({ ...valid, NEXTAUTH_URL: 'https://demo.example' }).NEXTAUTH_URL).toBe(
+      'https://demo.example',
+    );
+    expect(() => parseEnv({ ...valid, NEXTAUTH_URL: 'not a url' })).toThrow(/NEXTAUTH_URL/);
+  });
+
   it('rejects non-postgres URLs and short secrets without echoing the values', () => {
     const badUrl = 'mysql://user:topsecretpw@localhost/db';
     const shortSecret = 'short-secret-value';

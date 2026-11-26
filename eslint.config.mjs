@@ -20,6 +20,13 @@ const MODULE_ENTRY_ONLY = [
   '!@/server/modules/*/service',
   '!@/server/modules/*/schema',
 ];
+// Auth helpers pages/actions may call: session, dashboard tenant context, tenantAction wrapper.
+const AUTH_HELPERS_ONLY = [
+  '@/server/auth/*',
+  '!@/server/auth/session',
+  '!@/server/auth/tenant-context',
+  '!@/server/auth/tenant-action',
+];
 const NO_PARENT_RELATIVE = {
   group: ['../*', '../**'],
   message:
@@ -57,14 +64,39 @@ export default defineConfig([
     rules: restrict([{ group: DB_ANY, message: dbOnlyInModulesMsg }]),
   },
 
-  // UI layer: only module services and Zod schemas.
+  // UI layer: only module services and Zod schemas, plus the auth helpers that build the
+  // request context (session, requireTenantContext, tenantAction).
   {
     files: ['src/app/**/*.{ts,tsx}'],
     rules: restrict([
       {
-        group: ['@/server/*', '!@/server/modules', ...MODULE_ENTRY_ONLY],
+        group: [
+          '@/server/*',
+          '!@/server/modules',
+          '!@/server/auth',
+          ...MODULE_ENTRY_ONLY,
+          ...AUTH_HELPERS_ONLY,
+        ],
         message:
-          'app/** may import only server/modules/*/service and server/modules/*/schema (architecture.md section 3).',
+          'app/** may import only server/modules/*/{service,schema} and server/auth/{session,tenant-context,tenant-action} (architecture.md section 3).',
+      },
+    ]),
+  },
+
+  // The Auth.js route handler mounts the auth config.
+  {
+    files: ['src/app/api/auth/**/*.{ts,tsx}'],
+    rules: restrict([
+      {
+        group: [
+          '@/server/*',
+          '!@/server/modules',
+          '!@/server/auth',
+          ...MODULE_ENTRY_ONLY,
+          ...AUTH_HELPERS_ONLY,
+          '!@/server/auth/config',
+        ],
+        message: 'The Auth.js route may import server/auth/config and the usual app/** entries.',
       },
     ]),
   },
@@ -96,6 +128,17 @@ export default defineConfig([
       {
         group: ['@/server/db/client', '@/server/db/connection'],
         message: 'Services reach business data only through withTenant (@/server/db/tenant).',
+      },
+    ]),
+  },
+  // System-client allowlist inside modules: signup writes (no tenant context yet, app_rw cannot
+  // insert tenants/users) and rate-limit counters (SYS table). Not the app_rw client.
+  {
+    files: ['src/server/modules/tenants/registration.ts', 'src/server/modules/auth/rate-limit.ts'],
+    rules: restrict([
+      {
+        group: ['@/server/db/client'],
+        message: 'Use the system client here; tenant data goes through withTenant.',
       },
     ]),
   },

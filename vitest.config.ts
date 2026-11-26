@@ -10,6 +10,8 @@ const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 export default defineConfig({
   resolve: { alias },
   test: {
+    // Keep test output readable; tests that check logging set their own level.
+    env: { LOG_LEVEL: 'silent' },
     projects: [
       {
         extends: true,

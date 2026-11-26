@@ -27,6 +27,19 @@ export const envSchema = z.object({
   AUTH_SECRET: secret,
   /** HMAC key for customer/invitation links (ADR-0006). */
   LINK_SECRET: secret,
+  /**
+   * Public base URL for Auth.js (next-auth v4 reads it from process.env). Set it in production
+   * unless the host is trusted automatically (Vercel). Unset locally = http://localhost:3000.
+   */
+  NEXTAUTH_URL: z
+    .url({ protocol: /^https?$/, error: 'must be an http(s) URL, e.g. https://demo.example' })
+    .optional(),
+  /** pino level (src/lib/logger.ts). Default `info`. */
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+      error: 'must be one of fatal, error, warn, info, debug, trace, silent',
+    })
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
