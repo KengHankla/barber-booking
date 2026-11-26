@@ -1,36 +1,38 @@
+/* Layout only; colours and control styles come from the antd theme (ADR-0008). */
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-.title {
+.title:global(.ant-typography) {
   font-size: var(--text-h1);
+  margin: 0;
 }
 
-.meta {
-  color: var(--color-ink-600);
+.meta:global(.ant-typography) {
   font-size: var(--text-small);
+  margin: 0;
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   max-width: 480px;
 }
 
-.select {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  color: var(--color-ink-900);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
 }
 
 .clock {
   font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--status-hold-fg);
+  background: var(--status-hold-bg);
 }

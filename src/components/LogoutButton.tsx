@@ -1,18 +1,18 @@
 'use client';
 
+import { Button } from 'antd';
 import { signOut } from 'next-auth/react';
 import { useState } from 'react';
-import ui from '@/components/ui/ui.module.css';
 import { th } from '@/i18n/th';
 
 /** Clears the session cookie, then shows /login with "ออกจากระบบแล้ว" (screens.md A2). */
-export function LogoutButton() {
+export function LogoutButton({ block = false }: { block?: boolean }) {
   const [pending, setPending] = useState(false);
   return (
-    <button
-      type="button"
-      className={ui.secondary}
-      aria-disabled={pending}
+    <Button
+      block={block}
+      // `loading` ignores further clicks but keeps the button focusable (no `disabled`).
+      loading={pending}
       onClick={async () => {
         if (pending) return;
         setPending(true);
@@ -20,6 +20,6 @@ export function LogoutButton() {
       }}
     >
       {pending ? th.app.loggingOut : th.app.logout}
-    </button>
+    </Button>
   );
 }

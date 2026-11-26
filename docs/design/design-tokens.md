@@ -90,6 +90,19 @@
 
 ## 4. Component list
 
+### UI implementation สำหรับหลังบ้าน
+
+หน้า `/app/*` และ auth ใช้ antd 6 โดย `src/styles/antd-theme.ts` map tokens ด้านบนเข้า `ConfigProvider`; ขนาด control ขั้นต่ำ 44px และ focus ring ใช้ `--color-focus-ring` ตามข้อกำหนด accessibility. Typography ใช้ `--font-sans` จาก `next/font`/IBM Plex Sans Thai. Locale ของ antd คือ `th_TH`.
+
+ติดตั้ง provider เฉพาะ app และ auth layouts พร้อม `AntdRegistry` เพื่อเก็บ CSS-in-JS ใน SSR/streaming; หน้าจองสาธารณะ `/{slug}` ไม่ใช้ antd. วันที่ใน DatePicker ต้องผ่าน `src/components/admin/date/LocalDatePicker.tsx`; ค่าภายในเป็น Gregorian `LocalDate` แต่ข้อความและปี พ.ศ. ผ่าน `src/lib/time.ts` เท่านั้น รายละเอียดและข้อจำกัดอยู่ใน ADR-0008 และ `docs/handoff/antd-migration-guide.md`.
+
+### ข้อกำหนด UI สำหรับ antd
+
+- ทุก control มี label ที่มองเห็นได้, keyboard interaction และ focus-visible ชัดเจน; required field แสดงข้อความ “(จำเป็น)” ไม่พึ่ง asterisk อย่างเดียว
+- หน้าหลังบ้านทดสอบที่ viewport 375px: ไม่มี horizontal overflow, เมนูยุบใน Drawer และมี touch target อย่างน้อย 44px
+- สี/ตัวอักษร/เส้นขอบของ antd ต้องอิง tokens ใน `src/styles/antd-theme.ts`; อย่าใช้ค่า default ของ antd โดยตรง
+- ข้อความ UI ใช้ `src/i18n/th.ts`; ข้อผิดพลาด Server Action แสดงผ่าน form field และ summary ที่เข้าถึงได้
+
 ระดับ: Primitive (พื้นฐาน) / Composite (ประกอบ) / Feature (เฉพาะโดเมน) พร้อม state ที่ต้อง implement
 
 ### Primitive

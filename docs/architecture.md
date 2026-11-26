@@ -57,6 +57,14 @@ flowchart LR
 
 ## 3. การแบ่งชั้นและโมดูล
 
+### UI library สำหรับหลังบ้าน
+
+หน้า `/app/*` และหน้า auth (`/login`, `/signup`, `/invite/[token]`) ใช้ Ant Design 6 โดย theme สร้างจาก design tokens ใน `src/styles/antd-theme.ts` และโหลด font ผ่าน `next/font` ที่ root layout ส่วนหน้าจองสาธารณะ `/{slug}` ไม่ import antd, dayjs หรือ provider เพื่อคุม bundle มือถือ (ADR-0008)
+
+ติดตั้ง `AdminProviders` เฉพาะ `src/app/app/layout.tsx` และ `src/app/(auth)/layout.tsx` ภายในใช้ `AntdRegistry` จาก `@ant-design/nextjs-registry` เพื่อเก็บ CSS-in-JS ระหว่าง SSR/streaming และส่ง style ก่อน markup ที่ใช้ style; ห้ามย้าย provider ไป root layout ส่วน theme ใช้ `ConfigProvider` กับ locale `th_TH` และ `App` context สำหรับ modal/message
+
+DatePicker ใช้ได้เฉพาะ wrapper ใน `src/components/admin/date/`; ค่าที่ส่งกลับเป็น `LocalDate` Gregorian และข้อความที่เห็นใช้ `src/lib/time.ts` เพื่อแสดงปี พ.ศ. ห้ามเรียก `dayjs.format()` เพื่อแสดงวันที่ผู้ใช้เห็น
+
 ```
 UI (app/**, RSC + client components)
   │  ห้าม import db / service ภายใน module โดยตรงนอกจาก entry point

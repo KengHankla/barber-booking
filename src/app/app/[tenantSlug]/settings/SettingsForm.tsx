@@ -1,9 +1,10 @@
 'use client';
 
+import { Button, Form, Input, Select, Typography } from 'antd';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition, type FormEvent } from 'react';
-import { TextField } from '@/components/ui/TextField';
-import ui from '@/components/ui/ui.module.css';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { toFormFailure, type ActionNotice } from '@/components/admin/action-errors';
+import { ActionNoticeArea, requiredMark } from '@/components/admin/form-kit';
 import { th } from '@/i18n/th';
 import { formatInZone, utcOffsetLabel } from '@/lib/time';
 import { SHOP_NAME_MAX_LENGTH } from '@/server/modules/tenants/schema';
@@ -12,33 +13,39 @@ import styles from './settings.module.css';
 
 const t = th.settings;
 
-type Notice = { kind: 'success' | 'error'; text: string } | null;
-type Fields = Partial<Record<'name' | 'timezone', string>>;
-
-/** Searchable IANA zone list: the filter box narrows the select; the selected zone stays listed. */
-function filterZones(zones: string[], query: string, selected: string): string[] {
-  const q = query.trim().toLowerCase().replace(/\s+/g, '_');
-  if (!q) return zones;
-  const matches = zones.filter((zone) => zone.toLowerCase().includes(q));
-  return matches.includes(selected) ? matches : [selected, ...matches];
+interface Values {
+  name: string;
+  timezone: string;
 }
 
+/** Form order: focus goes to the first field with a server error. */
+const FIELDS = ['name', 'timezone'] as const;
+
+/** "new york" finds America/New_York: case-insensitive, spaces match underscores. */
+function zoneMatches(query: string, zone: string): boolean {
+  const q = query.trim().toLowerCase().replace(/\s+/g, '_');
+  return zone.toLowerCase().includes(q);
+}
+
+/**
+ * S6 shop settings (US-09). antd reference page for the dashboard (ADR-0008):
+ * Form + Server Action through tenantAction, server-side validation only (Zod in the action),
+ * field errors from ActionResult mapped with toFormFailure.
+ */
 export function SettingsForm(props: {
   slug: string;
-  initial: { name: string; timezone: string };
+  initial: Values;
   timezoneLocked: boolean;
   timezones: string[];
   /** Server time at render, so the first client render matches the server HTML. */
   nowIso: string;
 }) {
   const router = useRouter();
+  const [form] = Form.useForm<Values>();
   const [pending, startTransition] = useTransition();
-  const [name, setName] = useState(props.initial.name);
-  const [timezone, setTimezone] = useState(props.initial.timezone);
-  const [query, setQuery] = useState('');
-  const [fields, setFields] = useState<Fields>({});
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<ActionNotice>(null);
   const [now, setNow] = useState(() => new Date(props.nowIso));
+  const timezone = Form.useWatch('timezone', form) ?? props.initial.timezone;
 
   // Keep "current shop time" fresh so the owner can check the zone against a real clock.
   useEffect(() => {
@@ -47,161 +54,104 @@ export function SettingsForm(props: {
   }, []);
 
   const options = useMemo(
-    () => filterZones(props.timezones, query, timezone),
-    [props.timezones, query, timezone],
+    () => props.timezones.map((zone) => ({ value: zone, label: zone })),
+    [props.timezones],
   );
   const zoneChanged = timezone !== props.initial.timezone;
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const onFinish = (values: Values) => {
     if (pending) return;
-    setFields({});
     setNotice(null);
+    form.setFields(FIELDS.map((name) => ({ name, errors: [] })));
     startTransition(async () => {
-      const result = await updateShopSettingsAction(props.slug, { name, timezone });
+      const result = await updateShopSettingsAction(props.slug, values);
       if (result.ok) {
         setNotice({ kind: 'success', text: t.saved });
         router.refresh();
         return;
       }
-      const errorFields: Fields = {
-        name: result.error.fields?.name,
-        timezone: result.error.fields?.timezone,
-      };
-      setFields(errorFields);
-      const hasFieldError = Boolean(errorFields.name || errorFields.timezone);
-      setNotice({ kind: 'error', text: hasFieldError ? t.errorSummary : result.error.message });
-      const first = errorFields.name ? 'shop-name' : errorFields.timezone ? 'timezone' : null;
-      if (first) document.getElementById(first)?.focus();
+      const failure = toFormFailure(result.error, FIELDS, t.errorSummary);
+      form.setFields(failure.fields);
+      setNotice(failure.notice);
+      if (failure.firstField) form.focusField(failure.firstField);
     });
   };
-
-  const describedBy = [
-    'timezone-now',
-    props.timezoneLocked && 'timezone-locked',
-    zoneChanged && 'timezone-warning',
-    fields.timezone && 'timezone-error',
-  ]
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <div className={styles.stack} aria-busy={pending}>
       <div>
-        <h1 className={styles.title}>{t.title}</h1>
-        <p className={styles.meta}>{t.intro}</p>
+        <Typography.Title level={1} className={styles.title}>
+          {t.title}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" className={styles.meta}>
+          {t.intro}
+        </Typography.Paragraph>
       </div>
 
-      <div aria-live="polite">
-        {notice && (
-          <div
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={notice.kind === 'error' ? ui.danger : ui.successAlert}
-          >
-            {notice.text}
-            {notice.kind === 'error' && (fields.name || fields.timezone) && (
-              <ul>
-                {fields.name && <li>{fields.name}</li>}
-                {fields.timezone && <li>{fields.timezone}</li>}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+      <ActionNoticeArea notice={notice} />
 
-      <form className={styles.form} onSubmit={onSubmit} noValidate>
-        <TextField
-          id="shop-name"
-          name="name"
-          label={t.name}
-          required
-          maxLength={SHOP_NAME_MAX_LENGTH}
-          autoComplete="organization"
-          value={name}
-          error={fields.name}
-          onChange={(e) => setName(e.target.value)}
-        />
+      <Form<Values>
+        form={form}
+        name="settings"
+        layout="vertical"
+        requiredMark={requiredMark}
+        initialValues={props.initial}
+        onFinish={onFinish}
+        className={styles.form}
+      >
+        <Form.Item name="name" label={t.name} required>
+          <Input maxLength={SHOP_NAME_MAX_LENGTH} autoComplete="organization" />
+        </Form.Item>
 
-        <TextField
-          id="shop-slug"
-          name="slug"
+        {/* Display only (no `name`): antd wires no ids here, so link the help text by hand. */}
+        <Form.Item
           label={t.slug}
-          value={props.slug}
-          readOnly
-          help={t.slugHelp}
-        />
+          htmlFor="settings_slug"
+          extra={<span id="settings_slug_help">{t.slugHelp}</span>}
+        >
+          <Input
+            id="settings_slug"
+            value={props.slug}
+            readOnly
+            aria-describedby="settings_slug_help"
+          />
+        </Form.Item>
 
-        <TextField
-          id="timezone-search"
-          name="timezoneSearch"
-          type="search"
-          label={t.timezoneSearch}
-          help={options.length === 0 ? t.timezoneNoMatch : t.timezoneSearchHelp}
-          value={query}
-          disabled={props.timezoneLocked}
-          autoComplete="off"
-          onChange={(e) => setQuery(e.target.value)}
-        />
-
-        <div className={ui.field}>
-          <label htmlFor="timezone" className={ui.label}>
-            {t.timezone}
-            <span className={ui.required}>{th.common.required}</span>
-          </label>
-          <select
-            id="timezone"
-            name="timezone"
-            className={styles.select}
-            required
-            aria-required
+        <Form.Item
+          name="timezone"
+          label={t.timezone}
+          required
+          extra={
+            <span className={styles.extra}>
+              {/* Server and browser ICU may differ slightly in Thai date text; client wins. */}
+              <span className={styles.clock} suppressHydrationWarning>
+                {t.currentTime(
+                  formatInZone(now, timezone, 'dateTime'),
+                  timezone,
+                  utcOffsetLabel(now, timezone),
+                )}
+              </span>
+              <span>{props.timezoneLocked ? t.timezoneLocked : t.timezoneSearchHelp}</span>
+              {zoneChanged && <span className={styles.warning}>{t.timezoneWarning}</span>}
+            </span>
+          }
+        >
+          <Select
+            options={options}
             disabled={props.timezoneLocked}
-            aria-invalid={fields.timezone ? true : undefined}
-            aria-describedby={describedBy}
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-          >
-            {options.map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
-          </select>
-          <span
-            id="timezone-now"
-            className={`${ui.help} ${styles.clock}`}
-            // Server and browser ICU may differ slightly in Thai date text; the client value wins.
-            suppressHydrationWarning
-          >
-            {t.currentTime(
-              formatInZone(now, timezone, 'dateTime'),
-              timezone,
-              utcOffsetLabel(now, timezone),
-            )}
-          </span>
-          {props.timezoneLocked && (
-            <span id="timezone-locked" className={ui.help}>
-              {t.timezoneLocked}
-            </span>
-          )}
-          {zoneChanged && (
-            <span id="timezone-warning" className={ui.warning}>
-              {t.timezoneWarning}
-            </span>
-          )}
-          {fields.timezone && (
-            <span id="timezone-error" className={ui.error}>
-              <span aria-hidden="true">!</span>
-              {fields.timezone}
-            </span>
-          )}
-        </div>
+            showSearch={{
+              filterOption: (input, option) => zoneMatches(input, option?.value ?? ''),
+            }}
+            notFoundContent={t.timezoneNoMatch}
+          />
+        </Form.Item>
 
-        <div>
-          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={pending}>
+        <Form.Item>
+          <Button type="primary" htmlType="submit" loading={pending}>
             {pending ? t.submitting : t.submit}
-          </button>
-        </div>
-      </form>
+          </Button>
+        </Form.Item>
+      </Form>
     </div>
   );
 }

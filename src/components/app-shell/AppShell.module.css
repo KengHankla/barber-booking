@@ -1,12 +1,9 @@
-/* Mobile first (360px), sidebar from 1024px (design-tokens.md section 6). */
+/*
+ * Layout-only CSS for the antd shell (ADR-0008): colours, fonts and control sizes come from
+ * src/styles/antd-theme.ts. Mobile first (360px), sider from 1024px (design-tokens.md section 6).
+ */
 .shell {
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    'top'
-    'main';
 }
 
 .withTabs {
@@ -16,7 +13,6 @@
 }
 
 .topBar {
-  grid-area: top;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -24,8 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
+  line-height: 1.4;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
@@ -38,7 +33,6 @@
 .shopName {
   font-weight: 600;
   font-size: var(--text-h2);
-  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -48,73 +42,25 @@
   overflow-wrap: anywhere;
 }
 
-.menu {
-  position: relative;
-}
-
 .menuButton {
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  color: var(--color-primary-600);
-  font-weight: 500;
-  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.menuButton::-webkit-details-marker {
+.body {
+  min-width: 0;
+}
+
+.sider {
   display: none;
 }
 
-.menuPanel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + var(--space-2));
-  z-index: 20;
-  width: min(280px, calc(100vw - 2 * var(--space-4)));
-  padding: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 16px rgb(31 26 29 / 0.16);
+/* antd Menu draws a right border in inline mode; the sider already has one. */
+.menu:global(.ant-menu-inline) {
+  border-inline-end: 0 !important;
 }
 
-.sidebar {
-  display: none;
-}
-
-.sideList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.sideLink {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-900);
-  text-decoration: none;
-}
-
-.sideLink:hover {
-  background: var(--color-primary-100);
-}
-
-.sideLink[aria-current='page'] {
-  background: var(--color-primary-100);
-  color: var(--color-primary-700);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-primary-600);
+.menu a {
+  display: block;
 }
 
 .menuFooter {
@@ -126,7 +72,7 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.menuFooter a {
+.footerLink {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -134,12 +80,15 @@
 }
 
 .main {
-  grid-area: main;
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-5) var(--space-4) var(--space-8);
   outline: none;
+}
+
+.drawer :global(.ant-drawer-body) {
+  padding: var(--space-3);
 }
 
 .tabBar {
@@ -189,33 +138,31 @@
 }
 
 @media (min-width: 1024px) {
-  .shell,
   .withTabs {
     padding-bottom: 0;
-    grid-template-columns: 240px minmax(0, 1fr);
-    grid-template-areas:
-      'top top'
-      'side main';
   }
 
-  .menu,
+  .menuButton,
   .tabBar {
     display: none;
   }
 
-  .sidebar {
-    grid-area: side;
+  .sider {
+    display: block;
+    position: sticky;
+    top: 61px;
+    align-self: flex-start;
+    height: calc(100dvh - 61px);
+    border-right: 1px solid var(--color-border-subtle);
+    overflow-y: auto;
+  }
+
+  .siderInner {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    position: sticky;
-    top: 61px;
-    align-self: start;
-    height: calc(100dvh - 61px);
+    min-height: 100%;
     padding: var(--space-4) var(--space-3);
-    background: var(--color-surface);
-    border-right: 1px solid var(--color-border-subtle);
-    overflow-y: auto;
   }
 
   .main {
