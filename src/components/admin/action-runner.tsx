@@ -1,12 +1,11 @@
 'use client';
 
+import { Alert } from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/errors';
-import ui from './ui.module.css';
 
 export type Notice = { kind: 'success' | 'error'; text: string; details?: string[] } | null;
-
 export type ActionFailure = Extract<ActionResult<unknown>, { ok: false }>;
 
 /**
@@ -17,11 +16,10 @@ export function useActionRunner() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<Notice>(null);
-
   const run = <T,>(
     call: () => Promise<ActionResult<T>>,
     onOk: (data: T) => void,
-    onFail?: (failure: ActionFailure) => void,
+    onFail?: (failure: Extract<ActionResult<T>, { ok: false }>) => void,
   ) => {
     if (pending) return;
     setNotice(null);
@@ -36,7 +34,6 @@ export function useActionRunner() {
       }
     });
   };
-
   return { pending, notice, setNotice, run };
 }
 
@@ -45,19 +42,21 @@ export function NoticeArea({ notice }: { notice: Notice }) {
   return (
     <div aria-live="polite">
       {notice && (
-        <div
+        <Alert
           role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={notice.kind === 'error' ? ui.danger : ui.successAlert}
-        >
-          {notice.text}
-          {notice.details && notice.details.length > 0 && (
-            <ul>
-              {notice.details.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+          type={notice.kind}
+          showIcon
+          title={notice.text}
+          description={
+            notice.details?.length ? (
+              <ul>
+                {notice.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            ) : undefined
+          }
+        />
       )}
     </div>
   );

@@ -1,9 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { Alert, App, Button, Checkbox, Select } from 'antd';
 import { useState, type FormEvent } from 'react';
-import { NoticeArea, useActionRunner } from '@/components/ui/useActionRunner';
-import ui from '@/components/ui/ui.module.css';
+import { NoticeArea, useActionRunner } from '@/components/admin/action-runner';
 import { th } from '@/i18n/th';
 import { formatMinuteOfDay, MINUTES_PER_DAY } from '@/lib/time';
 import { MAX_RANGES_PER_DAY } from '@/server/modules/schedule/schema';
@@ -37,20 +37,15 @@ function TimeSelect(props: {
   return (
     <label className={styles.time}>
       <span className={styles.timeLabel}>{props.label}</span>
-      <select
+      <Select
         id={props.id}
-        className={manage.select}
         value={props.value}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
-        onChange={(e) => props.onChange(Number(e.target.value))}
-      >
-        {options.map((m) => (
-          <option key={m} value={m}>
-            {formatMinuteOfDay(m)}
-          </option>
-        ))}
-      </select>
+        status={props.invalid ? 'error' : undefined}
+        onChange={(value: number) => props.onChange(value)}
+        options={options.map((m) => ({ value: m, label: formatMinuteOfDay(m) }))}
+      />
     </label>
   );
 }
@@ -63,6 +58,7 @@ export function ScheduleEditor(props: {
   allStaff: StaffOption[];
 }) {
   const router = useRouter();
+  const { modal } = App.useApp();
   const { pending, notice, setNotice, run } = useActionRunner();
   const [days, setDays] = useState<DaySchedule[]>(props.days);
   const [dirty, setDirty] = useState(false);
@@ -133,14 +129,20 @@ export function ScheduleEditor(props: {
       setNotice({ kind: 'error', text: t.copyNoTarget });
       return;
     }
-    if (!window.confirm(t.copyConfirm(targets.length))) return;
-    run(
-      () => copyScheduleAction(props.slug, { fromStaffId: props.staff.id, toStaffIds: targets }),
-      (data) => {
-        setTargets([]);
-        setNotice({ kind: 'success', text: t.copied(data.copied) });
-      },
-    );
+    modal.confirm({
+      title: t.copyConfirm(targets.length),
+      okText: th.common.confirm,
+      cancelText: th.common.cancel,
+      onOk: () =>
+        run(
+          () =>
+            copyScheduleAction(props.slug, { fromStaffId: props.staff.id, toStaffIds: targets }),
+          (data) => {
+            setTargets([]);
+            setNotice({ kind: 'success', text: t.copied(data.copied) });
+          },
+        ),
+    });
   };
 
   /** Error of one row: its own path or one of its fields (e.g. `.startMinute`). */
@@ -172,15 +174,15 @@ export function ScheduleEditor(props: {
             describedBy={error ? `${id}-error` : undefined}
             onChange={(endMinute) => setRange(index, kind, j, { endMinute })}
           />
-          <button type="button" className={ui.toggle} onClick={() => removeRange(index, kind, j)}>
+          <Button onClick={() => removeRange(index, kind, j)}>
             {t.remove}
             <span className={manage.srOnly}>
               {' '}
               {label} {formatMinuteOfDay(r.startMinute)}-{formatMinuteOfDay(r.endMinute)}
             </span>
-          </button>
+          </Button>
           {error && (
-            <span id={`${id}-error`} className={`${ui.error} ${styles.rangeError}`}>
+            <span id={`${id}-error`} role="alert" className={styles.rangeError}>
               <span aria-hidden="true">!</span>
               {error}
             </span>
@@ -196,28 +198,20 @@ export function ScheduleEditor(props: {
           <h1 className={manage.title}>{t.title}</h1>
           <p className={manage.meta}>{props.zoneNote}</p>
         </div>
-        <label className={ui.field}>
-          <span className={ui.label}>{t.staffPicker}</span>
-          <select
-            className={manage.select}
+        <label>
+          <span>{t.staffPicker}</span>
+          <Select
             value={props.staff.id}
-            onChange={(e) => router.push(`${base}/staff/${e.target.value}/schedule`)}
-          >
-            {props.allStaff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.displayName}
-                {s.active ? '' : ` (${th.staff.inactiveBadge})`}
-              </option>
-            ))}
-          </select>
+            onChange={(id: string) => router.push(`${base}/staff/${id}/schedule`)}
+            options={props.allStaff.map((s) => ({
+              value: s.id,
+              label: `${s.displayName}${s.active ? '' : ` (${th.staff.inactiveBadge})`}`,
+            }))}
+          />
         </label>
       </div>
 
-      {neverSet && (
-        <div role="status" className={ui.info}>
-          {t.notSet}
-        </div>
-      )}
+      {neverSet && <Alert role="status" type="info" showIcon title={t.notSet} />}
 
       <NoticeArea notice={notice} />
 
@@ -231,8 +225,7 @@ export function ScheduleEditor(props: {
                 <div className={manage.header}>
                   <h2 className={manage.heading}>{name}</h2>
                   <label className={manage.choice}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={open}
                       aria-label={t.openToggle(name)}
                       onChange={(e) => setOpen(index, e.target.checked)}
@@ -246,22 +239,10 @@ export function ScheduleEditor(props: {
                     {renderRanges(index, 'breaks')}
                     <div className={manage.actions}>
                       {day.shifts.length < MAX_RANGES_PER_DAY && (
-                        <button
-                          type="button"
-                          className={ui.toggle}
-                          onClick={() => addRange(index, 'shifts')}
-                        >
-                          + {t.addShift}
-                        </button>
+                        <Button onClick={() => addRange(index, 'shifts')}>+ {t.addShift}</Button>
                       )}
                       {day.breaks.length < MAX_RANGES_PER_DAY && (
-                        <button
-                          type="button"
-                          className={ui.toggle}
-                          onClick={() => addRange(index, 'breaks')}
-                        >
-                          + {t.addBreak}
-                        </button>
+                        <Button onClick={() => addRange(index, 'breaks')}>+ {t.addBreak}</Button>
                       )}
                     </div>
                   </>
@@ -271,9 +252,9 @@ export function ScheduleEditor(props: {
           })}
         </ul>
         <div>
-          <button type="submit" className={ui.primary} aria-disabled={pending}>
+          <Button type="primary" htmlType="submit" loading={pending}>
             {pending ? t.submitting : t.submit}
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -291,8 +272,7 @@ export function ScheduleEditor(props: {
               <div className={manage.choices}>
                 {others.map((s) => (
                   <label key={s.id} className={manage.choice}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={targets.includes(s.id)}
                       onChange={(e) =>
                         setTargets((all) =>
@@ -306,14 +286,9 @@ export function ScheduleEditor(props: {
               </div>
             </fieldset>
             <div>
-              <button
-                type="button"
-                className={ui.secondary}
-                aria-disabled={pending}
-                onClick={onCopy}
-              >
+              <Button aria-disabled={pending} onClick={onCopy}>
                 {t.copySubmit}
-              </button>
+              </Button>
             </div>
           </>
         )}

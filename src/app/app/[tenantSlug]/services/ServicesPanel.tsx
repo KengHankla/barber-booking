@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { TextField } from '@/components/ui/TextField';
-import { NoticeArea, useActionRunner } from '@/components/ui/useActionRunner';
-import ui from '@/components/ui/ui.module.css';
+import { App, Button, Checkbox, Form, Input, Space } from 'antd';
+import { useState } from 'react';
+import { useActionRunner } from '@/components/admin/action-runner';
+import { ActionNoticeArea, requiredMark } from '@/components/admin/form-kit';
+import { toFormFailure } from '@/components/admin/action-errors';
 import { th } from '@/i18n/th';
 import { formatMoney, minorToInput } from '@/lib/money';
 import { SERVICE_NAME_MAX_LENGTH } from '@/server/modules/catalog/schema';
@@ -12,100 +13,72 @@ import styles from '@/app/app/manage.module.css';
 import { createServiceAction, setServiceActiveAction, updateServiceAction } from './actions';
 
 const t = th.services;
-
-type FieldName = 'name' | 'durationMinutes' | 'price' | 'deposit';
-type Fields = Partial<Record<FieldName, string>>;
-const FIELD_ORDER: FieldName[] = ['name', 'durationMinutes', 'price', 'deposit'];
-
-interface FormState {
+type Values = {
   name: string;
-  durationMinutes: string;
+  durationMinutes: number;
   price: string;
   deposit: string;
   active: boolean;
-}
-
-const EMPTY_FORM: FormState = {
-  name: '',
-  durationMinutes: '',
-  price: '',
-  deposit: '',
-  active: true,
 };
 
-const toForm = (s: ServiceRow): FormState => ({
-  name: s.name,
-  durationMinutes: String(s.durationMinutes),
-  price: minorToInput(s.priceMinor),
-  deposit: s.depositMinor === 0 ? '' : minorToInput(s.depositMinor),
-  active: s.active,
-});
-
 export function ServicesPanel(props: { slug: string; currency: string; services: ServiceRow[] }) {
+  const { modal } = App.useApp();
+  const [form] = Form.useForm<Values>();
   const { pending, notice, setNotice, run } = useActionRunner();
   const [editing, setEditing] = useState<ServiceRow | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [fields, setFields] = useState<Fields>({});
-
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((f) => ({ ...f, [key]: value }));
-
-  const startEdit = (service: ServiceRow) => {
-    setEditing(service);
-    setForm(toForm(service));
-    setFields({});
-    setNotice(null);
-    document.getElementById('service-name')?.focus();
+  const submit = (values: Values) => {
+    if (pending) return;
+    const save = () =>
+      run(
+        () =>
+          editing
+            ? updateServiceAction(props.slug, { ...values, serviceId: editing.id })
+            : createServiceAction(props.slug, values),
+        () => {
+          setEditing(null);
+          form.resetFields();
+          setNotice({ kind: 'success', text: t.saved });
+        },
+        (failure) => {
+          const mapped = toFormFailure(
+            failure.error,
+            ['name', 'durationMinutes', 'price', 'deposit', 'active'] as const,
+            t.errorSummary,
+          );
+          form.setFields(mapped.fields);
+          setNotice(mapped.notice);
+          if (mapped.firstField) form.focusField(mapped.firstField);
+        },
+      );
+    if (editing?.active && !values.active)
+      modal.confirm({
+        title: t.closeConfirm,
+        okText: th.common.confirm,
+        cancelText: th.common.cancel,
+        onOk: save,
+      });
+    else save();
   };
-
-  const resetForm = () => {
-    setEditing(null);
-    setForm(EMPTY_FORM);
-    setFields({});
-  };
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (editing?.active && !form.active && !window.confirm(t.closeConfirm)) return;
-    setFields({});
-    const input = { ...form };
-    run(
-      () =>
-        editing
-          ? updateServiceAction(props.slug, { ...input, serviceId: editing.id })
-          : createServiceAction(props.slug, input),
-      () => {
-        resetForm();
-        setNotice({ kind: 'success', text: t.saved });
-      },
-      (failure) => {
-        const errors: Fields = {};
-        for (const name of FIELD_ORDER) errors[name] = failure.error.fields?.[name];
-        setFields(errors);
-        const first = FIELD_ORDER.find((name) => errors[name]);
-        if (first) {
-          setNotice({ kind: 'error', text: t.errorSummary });
-          document.getElementById(`service-${first}`)?.focus();
-        }
-      },
-    );
-  };
-
-  const onToggle = (service: ServiceRow) => {
+  const toggle = (service: ServiceRow) => {
     const active = !service.active;
-    if (!active && !window.confirm(t.closeConfirm)) return;
-    run(
-      () => setServiceActiveAction(props.slug, { serviceId: service.id, active }),
-      () => setNotice({ kind: 'success', text: active ? t.opened : t.closed }),
-    );
+    const save = () =>
+      run(
+        () => setServiceActiveAction(props.slug, { serviceId: service.id, active }),
+        () => setNotice({ kind: 'success', text: active ? t.opened : t.closed }),
+      );
+    if (!active)
+      modal.confirm({
+        title: t.closeConfirm,
+        okText: th.common.confirm,
+        cancelText: th.common.cancel,
+        onOk: save,
+      });
+    else save();
   };
-
   return (
     <div className={styles.stack} aria-busy={pending}>
       <h1 className={styles.title}>{t.title}</h1>
-
-      <NoticeArea notice={notice} />
-
+      <ActionNoticeArea notice={notice} />
       <section aria-label={t.title} className={styles.section}>
         {props.services.length === 0 ? (
           <p className={styles.meta}>{t.empty}</p>
@@ -127,96 +100,88 @@ export function ServicesPanel(props: { slug: string; currency: string; services:
                       ` · ${t.depositValue(formatMoney(s.depositMinor, props.currency))}`}
                   </span>
                 </div>
-                <div className={styles.actions}>
-                  <button
-                    type="button"
-                    className={ui.secondary}
+                <Space wrap>
+                  <Button
                     disabled={pending}
-                    onClick={() => startEdit(s)}
+                    onClick={() => {
+                      setEditing(s);
+                      form.setFieldsValue({
+                        name: s.name,
+                        durationMinutes: s.durationMinutes,
+                        price: minorToInput(s.priceMinor),
+                        deposit: s.depositMinor ? minorToInput(s.depositMinor) : '',
+                        active: s.active,
+                      });
+                      setNotice(null);
+                    }}
                   >
                     {t.edit}
                     <span className={styles.srOnly}> {s.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={ui.secondary}
-                    disabled={pending}
-                    onClick={() => onToggle(s)}
-                  >
+                  </Button>
+                  <Button disabled={pending} onClick={() => toggle(s)}>
                     {s.active ? t.closeService : t.openService}
                     <span className={styles.srOnly}> {s.name}</span>
-                  </button>
-                </div>
+                  </Button>
+                </Space>
               </li>
             ))}
           </ul>
         )}
       </section>
-
       <section aria-labelledby="service-form-heading" className={styles.section}>
         <h2 id="service-form-heading" className={styles.heading}>
           {editing ? t.editHeading(editing.name) : t.addHeading}
         </h2>
-        <form className={styles.form} onSubmit={onSubmit} noValidate>
-          <TextField
-            id="service-name"
-            label={t.name}
-            required
-            maxLength={SERVICE_NAME_MAX_LENGTH}
-            autoComplete="off"
-            value={form.name}
-            error={fields.name}
-            onChange={(e) => set('name', e.target.value)}
-          />
-          <TextField
-            id="service-durationMinutes"
+        <Form
+          form={form}
+          className={styles.form}
+          layout="vertical"
+          requiredMark={requiredMark}
+          initialValues={{ active: true }}
+          onFinish={submit}
+        >
+          <Form.Item name="name" label={t.name} required rules={[{ required: true }]}>
+            <Input maxLength={SERVICE_NAME_MAX_LENGTH} autoComplete="off" />
+          </Form.Item>
+          <Form.Item
+            name="durationMinutes"
             label={t.duration}
             required
-            inputMode="numeric"
-            autoComplete="off"
-            value={form.durationMinutes}
-            error={fields.durationMinutes}
-            onChange={(e) => set('durationMinutes', e.target.value)}
-          />
-          <TextField
-            id="service-price"
+            rules={[{ required: true }]}
+          >
+            <Input inputMode="numeric" autoComplete="off" />
+          </Form.Item>
+          <Form.Item
+            name="price"
             label={t.price(props.currency)}
             required
-            inputMode="decimal"
-            autoComplete="off"
-            value={form.price}
-            error={fields.price}
-            onChange={(e) => set('price', e.target.value)}
-          />
-          <TextField
-            id="service-deposit"
-            label={t.deposit(props.currency)}
-            inputMode="decimal"
-            autoComplete="off"
-            help={t.depositHelp}
-            value={form.deposit}
-            error={fields.deposit}
-            onChange={(e) => set('deposit', e.target.value)}
-          />
-          <label className={styles.choice}>
-            <input
-              type="checkbox"
-              checked={form.active}
-              onChange={(e) => set('active', e.target.checked)}
-            />
-            {t.activeLabel}
-          </label>
-          <div className={styles.actions}>
-            <button type="submit" className={ui.primary} aria-disabled={pending}>
+            rules={[{ required: true }]}
+          >
+            <Input inputMode="decimal" autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="deposit" label={t.deposit(props.currency)} extra={t.depositHelp}>
+            <Input inputMode="decimal" autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="active" valuePropName="checked">
+            <Checkbox>{t.activeLabel}</Checkbox>
+          </Form.Item>
+          <Space wrap>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {pending ? t.submitting : t.submit}
-            </button>
+            </Button>
             {editing && (
-              <button type="button" className={ui.secondary} onClick={resetForm}>
+              <Button
+                disabled={pending}
+                onClick={() => {
+                  setEditing(null);
+                  form.resetFields();
+                }}
+              >
                 {t.cancel}
-              </button>
+              </Button>
             )}
-          </div>
-        </form>
+          </Space>
+        </Form>
       </section>
     </div>
   );

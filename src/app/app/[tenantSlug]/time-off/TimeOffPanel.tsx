@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { TextField } from '@/components/ui/TextField';
-import { NoticeArea, useActionRunner } from '@/components/ui/useActionRunner';
-import ui from '@/components/ui/ui.module.css';
+import { App, Button, Input, Radio, Select } from 'antd';
+import { NoticeArea, useActionRunner } from '@/components/admin/action-runner';
+import { LocalDatePicker } from '@/components/admin/date/LocalDatePicker';
 import { th } from '@/i18n/th';
 import { formatLocalDate, type LocalDate } from '@/lib/time';
 import { TIME_OFF_REASON_MAX_LENGTH } from '@/server/modules/schedule/schema';
@@ -24,6 +24,7 @@ export function TimeOffPanel(props: {
   staff: StaffOption[];
 }) {
   const { pending, notice, setNotice, run } = useActionRunner();
+  const { modal } = App.useApp();
   const [startDate, setStartDate] = useState(props.today);
   const [endDate, setEndDate] = useState(props.today);
   const [scope, setScope] = useState<'shop' | 'staff'>('shop');
@@ -60,11 +61,16 @@ export function TimeOffPanel(props: {
   };
 
   const onDelete = (entry: TimeOffEntry) => {
-    if (!window.confirm(t.removeConfirm)) return;
-    run(
-      () => deleteTimeOffAction(props.slug, { timeOffId: entry.id }),
-      () => setNotice({ kind: 'success', text: t.removed }),
-    );
+    modal.confirm({
+      title: t.removeConfirm,
+      okText: th.common.confirm,
+      cancelText: th.common.cancel,
+      onOk: () =>
+        run(
+          () => deleteTimeOffAction(props.slug, { timeOffId: entry.id }),
+          () => setNotice({ kind: 'success', text: t.removed }),
+        ),
+    });
   };
 
   const label = (entry: TimeOffEntry) =>
@@ -96,15 +102,10 @@ export function TimeOffPanel(props: {
                     {entry.reason && ` · ${entry.reason}`}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className={ui.secondary}
-                  disabled={pending}
-                  onClick={() => onDelete(entry)}
-                >
+                <Button disabled={pending} onClick={() => onDelete(entry)}>
                   {t.remove}
                   <span className={styles.srOnly}> {label(entry)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -116,96 +117,76 @@ export function TimeOffPanel(props: {
           {t.addHeading}
         </h2>
         <form className={styles.form} onSubmit={onAdd} noValidate>
-          <TextField
-            id="time-off-startDate"
-            type="date"
-            label={t.startDate}
-            required
-            value={startDate}
-            error={fields.startDate}
-            onChange={(e) => {
-              const next = e.target.value;
-              setStartDate(next);
-              // Keep a single-day entry the default: move the end along when it was before.
-              if (endDate < next) setEndDate(next);
-            }}
-          />
-          <TextField
-            id="time-off-endDate"
-            type="date"
-            label={t.endDate}
-            required
-            min={startDate}
-            help={t.endDateHelp}
-            value={endDate}
-            error={fields.endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
+          <label htmlFor="time-off-startDate">
+            {t.startDate}
+            <LocalDatePicker
+              id="time-off-startDate"
+              value={startDate}
+              status={fields.startDate ? 'error' : undefined}
+              onChange={(value) => {
+                const next = value ?? '';
+                setStartDate(next);
+                // Keep a single-day entry the default: move the end along when it was before.
+                if (endDate < next) setEndDate(next);
+              }}
+            />
+          </label>
+          {fields.startDate && <span role="alert">{fields.startDate}</span>}
+          <label htmlFor="time-off-endDate">
+            {t.endDate}
+            <LocalDatePicker
+              id="time-off-endDate"
+              value={endDate}
+              status={fields.endDate ? 'error' : undefined}
+              onChange={(value) => setEndDate(value ?? '')}
+            />
+          </label>
+          <span>{t.endDateHelp}</span>
+          {fields.endDate && <span role="alert">{fields.endDate}</span>}
           <fieldset className={styles.fieldset}>
             <legend className={styles.legend}>{t.appliesTo}</legend>
-            <div className={styles.choices}>
-              <label className={styles.choice}>
-                <input
-                  type="radio"
-                  name="scope"
-                  checked={scope === 'shop'}
-                  onChange={() => setScope('shop')}
-                />
-                {t.wholeShop}
-              </label>
-              <label className={styles.choice}>
-                <input
-                  type="radio"
-                  name="scope"
-                  checked={scope === 'staff'}
-                  disabled={props.staff.length === 0}
-                  onChange={() => setScope('staff')}
-                />
-                {t.oneStaff}
-              </label>
-            </div>
+            <Radio.Group
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+              options={[
+                { value: 'shop', label: t.wholeShop },
+                { value: 'staff', label: t.oneStaff, disabled: props.staff.length === 0 },
+              ]}
+            />
           </fieldset>
           {scope === 'staff' && (
-            <div className={ui.field}>
-              <label htmlFor="time-off-staffId" className={ui.label}>
-                {t.staff}
-              </label>
-              <select
+            <div>
+              <label htmlFor="time-off-staffId">{t.staff}</label>
+              <Select
                 id="time-off-staffId"
-                className={styles.select}
                 value={staffId}
-                aria-invalid={fields.staffId ? true : undefined}
-                aria-describedby={fields.staffId ? 'time-off-staffId-error' : undefined}
-                onChange={(e) => setStaffId(e.target.value)}
-              >
-                {props.staff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.displayName}
-                  </option>
-                ))}
-              </select>
+                status={fields.staffId ? 'error' : undefined}
+                onChange={setStaffId}
+                options={props.staff.map((s) => ({ value: s.id, label: s.displayName }))}
+              />
               {fields.staffId && (
-                <span id="time-off-staffId-error" className={ui.error}>
-                  <span aria-hidden="true">!</span>
+                <span id="time-off-staffId-error" role="alert">
                   {fields.staffId}
                 </span>
               )}
             </div>
           )}
-          <TextField
-            id="time-off-reason"
-            label={t.reason}
-            maxLength={TIME_OFF_REASON_MAX_LENGTH}
-            autoComplete="off"
-            help={t.reasonHelp}
-            value={reason}
-            error={fields.reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          <label htmlFor="time-off-reason">
+            {t.reason}
+            <Input
+              id="time-off-reason"
+              maxLength={TIME_OFF_REASON_MAX_LENGTH}
+              autoComplete="off"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <span>{t.reasonHelp}</span>
+          {fields.reason && <span role="alert">{fields.reason}</span>}
           <div>
-            <button type="submit" className={ui.primary} aria-disabled={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {pending ? t.adding : t.add}
-            </button>
+            </Button>
           </div>
         </form>
       </section>

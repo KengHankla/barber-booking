@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
+import { App, Button, Checkbox, Input, Select } from 'antd';
 import { useState, type FormEvent } from 'react';
-import { TextField } from '@/components/ui/TextField';
-import { NoticeArea, useActionRunner } from '@/components/ui/useActionRunner';
-import ui from '@/components/ui/ui.module.css';
+import { NoticeArea, useActionRunner } from '@/components/admin/action-runner';
 import { th } from '@/i18n/th';
 import { STAFF_NAME_MAX_LENGTH } from '@/server/modules/catalog/schema';
 import type { LinkableMember, StaffOverview, StaffRow } from '@/server/modules/catalog/service';
@@ -41,8 +39,7 @@ function ServiceChoices(props: {
       <div className={styles.choices}>
         {props.services.map((s) => (
           <label key={s.id} className={styles.choice}>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={props.selected.includes(s.id)}
               onChange={(e) => toggle(s.id, e.target.checked)}
             />
@@ -52,8 +49,7 @@ function ServiceChoices(props: {
         ))}
       </div>
       {props.error && (
-        <span id={`${props.idPrefix}-error`} className={ui.error}>
-          <span aria-hidden="true">!</span>
+        <span id={`${props.idPrefix}-error`} role="alert">
           {props.error}
         </span>
       )}
@@ -69,6 +65,7 @@ function StaffCard(props: {
   runner: Runner;
 }) {
   const { member, runner } = props;
+  const { modal } = App.useApp();
   const { pending, run, setNotice } = runner;
   const [name, setName] = useState(member.displayName);
   const [nameError, setNameError] = useState<string>();
@@ -96,22 +93,37 @@ function StaffCard(props: {
   const onSaveAccount = () => {
     setUserError(undefined);
     const next = userId === '' ? null : userId;
-    if (next === null && member.userId && !window.confirm(t.unlinkConfirm(member.userName ?? '')))
-      return;
-    run(
-      () => linkStaffUserAction(props.slug, { staffId: member.id, userId: next }),
-      () => setNotice({ kind: 'success', text: next ? t.linked : t.unlinked }),
-      (failure) => setUserError(failure.error.fields?.userId),
-    );
+    const save = () =>
+      run(
+        () => linkStaffUserAction(props.slug, { staffId: member.id, userId: next }),
+        () => setNotice({ kind: 'success', text: next ? t.linked : t.unlinked }),
+        (failure) => setUserError(failure.error.fields?.userId),
+      );
+    if (next === null && member.userId)
+      modal.confirm({
+        title: t.unlinkConfirm(member.userName ?? ''),
+        okText: th.common.confirm,
+        cancelText: th.common.cancel,
+        onOk: save,
+      });
+    else save();
   };
 
   const onToggleActive = () => {
     const active = !member.active;
-    if (!active && !window.confirm(t.deactivateConfirm(member.displayName))) return;
-    run(
-      () => setStaffActiveAction(props.slug, { staffId: member.id, active }),
-      () => setNotice({ kind: 'success', text: active ? t.activated : t.deactivated }),
-    );
+    const save = () =>
+      run(
+        () => setStaffActiveAction(props.slug, { staffId: member.id, active }),
+        () => setNotice({ kind: 'success', text: active ? t.activated : t.deactivated }),
+      );
+    if (!active)
+      modal.confirm({
+        title: t.deactivateConfirm(member.displayName),
+        okText: th.common.confirm,
+        cancelText: th.common.cancel,
+        onOk: save,
+      });
+    else save();
   };
 
   // Options: members not linked yet, plus the account linked to this provider now.
@@ -135,39 +147,33 @@ function StaffCard(props: {
           </span>
         </div>
         <div className={styles.actions}>
-          <Link
-            className={ui.secondary}
-            href={`/app/${encodeURIComponent(props.slug)}/staff/${member.id}/schedule`}
-          >
+          <Button href={`/app/${encodeURIComponent(props.slug)}/staff/${member.id}/schedule`}>
             {t.schedule}
             <span className={styles.srOnly}> {member.displayName}</span>
-          </Link>
-          <button
-            type="button"
-            className={ui.secondary}
-            disabled={pending}
-            onClick={onToggleActive}
-          >
+          </Button>
+          <Button disabled={pending} onClick={onToggleActive}>
             {member.active ? t.deactivate : t.activate}
             <span className={styles.srOnly}> {member.displayName}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       <form className={styles.inlineForm} onSubmit={onRename} noValidate>
-        <TextField
-          id={`${id}-name`}
-          label={t.displayName}
-          required
-          maxLength={STAFF_NAME_MAX_LENGTH}
-          autoComplete="off"
-          value={name}
-          error={nameError}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button type="submit" className={ui.secondary} aria-disabled={pending}>
+        <label htmlFor={`${id}-name`}>
+          {t.displayName}
+          <Input
+            id={`${id}-name`}
+            required
+            maxLength={STAFF_NAME_MAX_LENGTH}
+            autoComplete="off"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          {nameError && <span role="alert">{nameError}</span>}
+        </label>
+        <Button htmlType="submit" aria-disabled={pending}>
           {t.rename}
-        </button>
+        </Button>
       </form>
 
       <div className={styles.section}>
@@ -182,56 +188,36 @@ function StaffCard(props: {
         )}
         {props.services.length > 0 && (
           <div>
-            <button
-              type="button"
-              className={ui.secondary}
-              disabled={pending}
-              onClick={onSaveServices}
-            >
+            <Button disabled={pending} onClick={onSaveServices}>
               {t.saveServices}
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       <div className={styles.inlineForm}>
-        <div className={ui.field}>
-          <label htmlFor={`${id}-account`} className={ui.label}>
-            {t.account}
-          </label>
-          <select
+        <div>
+          <label htmlFor={`${id}-account`}>{t.account}</label>
+          <Select
             id={`${id}-account`}
-            className={styles.select}
             value={userId}
-            aria-describedby={`${id}-account-help${userError ? ` ${id}-account-error` : ''}`}
-            aria-invalid={userError ? true : undefined}
-            onChange={(e) => setUserId(e.target.value)}
-          >
-            <option value="">{t.accountNone}</option>
-            {accountOptions.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.name} ({m.email})
-              </option>
-            ))}
-          </select>
-          <span id={`${id}-account-help`} className={ui.help}>
-            {t.accountHelp}
-          </span>
+            aria-label={t.account}
+            onChange={setUserId}
+            options={[
+              { value: '', label: t.accountNone },
+              ...accountOptions.map((m) => ({ value: m.userId, label: `${m.name} (${m.email})` })),
+            ]}
+          />
+          <span id={`${id}-account-help`}>{t.accountHelp}</span>
           {userError && (
-            <span id={`${id}-account-error`} className={ui.error}>
-              <span aria-hidden="true">!</span>
+            <span id={`${id}-account-error`} role="alert">
               {userError}
             </span>
           )}
         </div>
-        <button
-          type="button"
-          className={ui.secondary}
-          disabled={pending || userId === (member.userId ?? '')}
-          onClick={onSaveAccount}
-        >
+        <Button disabled={pending || userId === (member.userId ?? '')} onClick={onSaveAccount}>
           {t.saveAccount}
-        </button>
+        </Button>
       </div>
     </li>
   );
@@ -299,16 +285,18 @@ export function StaffPanel(props: { slug: string } & StaffOverview) {
         </h2>
         <p className={styles.meta}>{t.addHelp}</p>
         <form className={styles.form} onSubmit={onAdd} noValidate>
-          <TextField
-            id="new-staff-name"
-            label={t.displayName}
-            required
-            maxLength={STAFF_NAME_MAX_LENGTH}
-            autoComplete="off"
-            value={displayName}
-            error={nameError}
-            onChange={(e) => setDisplayName(e.target.value)}
-          />
+          <label htmlFor="new-staff-name">
+            {t.displayName}
+            <Input
+              id="new-staff-name"
+              required
+              maxLength={STAFF_NAME_MAX_LENGTH}
+              autoComplete="off"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+            {nameError && <span role="alert">{nameError}</span>}
+          </label>
           <ServiceChoices
             idPrefix="new-staff-services"
             services={props.services}
@@ -317,9 +305,9 @@ export function StaffPanel(props: { slug: string } & StaffOverview) {
             error={servicesError}
           />
           <div>
-            <button type="submit" className={ui.primary} aria-disabled={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {pending ? t.adding : t.add}
-            </button>
+            </Button>
           </div>
         </form>
       </section>

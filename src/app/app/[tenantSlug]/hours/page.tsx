@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Button } from 'antd';
 import { redirect } from 'next/navigation';
-import ui from '@/components/ui/ui.module.css';
 import { th } from '@/i18n/th';
 import { requireTenantPermission } from '@/server/auth/tenant-context';
 import { listScheduleStaff } from '@/server/modules/schedule/service';
@@ -28,9 +27,9 @@ export default async function HoursPage({ params }: { params: Promise<{ tenantSl
       <h1 className={styles.title}>{th.schedule.title}</h1>
       <p className={styles.meta}>{th.schedule.noStaff}</p>
       <div>
-        <Link className={ui.primary} href={`${base}/staff`}>
+        <Button type="primary" href={`${base}/staff`}>
           {th.schedule.goToStaff}
-        </Link>
+        </Button>
       </div>
     </div>
   );
