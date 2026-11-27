@@ -59,7 +59,7 @@ export const requireTenantContext = cache(async (slug: string): Promise<Resolved
 
 /**
  * For pages that need a permission (e.g. Owner-only): like `requireTenantContext`, then HTTP 403
- * via `forbidden()` (experimental.authInterrupts, rendered by app/forbidden.tsx) before anything
+ * via `forbidden()` (experimental.authInterrupts, rendered by app/app/forbidden.tsx) before anything
  * renders. Not a member keeps answering 404.
  */
 export async function requireTenantPermission(

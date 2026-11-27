@@ -44,6 +44,21 @@ Answer and write reports in Thai; keep technical terms in English. Code, comment
 - You may add or change test files only. Never change app code to make a test pass: report the bug instead (steps to reproduce / expected / actual / severity / suspected file).
 - Tests must be deterministic: no real clock, no dependence on run order.
 
+## Checking pages that need login
+
+Do not use computer-use or a GUI browser. Start `pnpm start -p 3100` and use curl with a cookie jar (demo accounts are in README.md):
+
+```bash
+B=http://localhost:3100; J=$(mktemp)
+csrf=$(curl -s -c $J $B/api/auth/csrf | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+curl -s -o /dev/null -b $J -c $J -X POST "$B/api/auth/callback/credentials" \
+  --data-urlencode "csrfToken=$csrf" --data-urlencode "email=owner@suaijai.example.com" \
+  --data-urlencode "password=<demo password from README>" --data-urlencode "json=true"
+curl -s -o /dev/null -w '%{http_code}\n' -b $J $B/app/suaijai
+```
+
+Check every page you changed as Owner and as Staff, and read the server output for errors. An antd sub-component (`Typography.Title`, `Form.Item`, ...) is undefined in a Server Component: use it only in files with `'use client'`.
+
 ## Before you report done
 
 Run all of these and paste the real result line of each into the report:

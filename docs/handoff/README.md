@@ -36,7 +36,8 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | ID | เรื่อง | สถานะ |
 |---|---|---|
 | DEV-001 | ทำฐาน antd ให้เสร็จ (ADR-0008, AppShell, settings, คู่มือย้ายหน้า) | เสร็จ (4d82a2a) |
-| DEV-002 | ย้ายหน้า auth, หน้าแรกหลังบ้าน, ทีมงาน, 403 ไป antd | รอ GPT |
-| DEV-003 | ย้ายหน้าบริการ, ช่าง, ตารางเวลา, วันหยุดไป antd | รอ DEV-002 |
+| DEV-002 | ย้ายหน้า auth, หน้าแรกหลังบ้าน, ทีมงาน, 403 ไป antd | เสร็จ |
+| DEV-002-fix1 | แก้ /app/{slug} 500 (antd ใน Server Component), คอมเมนต์ที่หาย | เสร็จ |
+| DEV-003 | ย้ายหน้าบริการ, ช่าง, ตารางเวลา, วันหยุดไป antd | รอ GPT |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้

@@ -16,6 +16,8 @@ export const th = {
   },
   common: {
     required: '(จำเป็น)',
+    confirm: 'ยืนยัน',
+    cancel: 'ยกเลิก',
     showPassword: 'แสดงรหัสผ่าน',
     hidePassword: 'ซ่อนรหัสผ่าน',
     skipToContent: 'ข้ามไปที่เนื้อหาหลัก',
@@ -287,6 +289,7 @@ export const th = {
   },
   members: {
     title: 'ทีมงาน',
+    errorSummary: 'ทำรายการไม่สำเร็จ กรุณาตรวจสอบข้อมูลและลองอีกครั้ง',
     membersHeading: 'สมาชิก',
     invitationsHeading: 'คำเชิญที่รอตอบรับ',
     you: '(คุณ)',
