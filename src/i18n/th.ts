@@ -287,6 +287,11 @@ export const th = {
       reasonTooLong: (max: number) => `หมายเหตุยาวได้ไม่เกิน ${max} ตัวอักษร`,
     },
   },
+  availability: {
+    errors: {
+      uuidInvalid: 'กรุณาเลือกบริการหรือช่างให้ถูกต้อง',
+    },
+  },
   members: {
     title: 'ทีมงาน',
     errorSummary: 'ทำรายการไม่สำเร็จ กรุณาตรวจสอบข้อมูลและลองอีกครั้ง',

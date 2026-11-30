@@ -42,6 +42,8 @@ const PUBLIC_SERVER_ACTIONS: Record<string, { exports: string[]; why: string }> 
 /** Route Handlers outside the tenantAction registry. */
 const PUBLIC_ROUTES: Record<string, string> = {
   'src/app/api/auth/[...nextauth]/route.ts': 'Auth.js login/logout/session (US-02)',
+  'src/app/api/public/[slug]/availability/route.ts':
+    'Public availability (tenant-scoped service and staff lookup)',
 };
 
 /**

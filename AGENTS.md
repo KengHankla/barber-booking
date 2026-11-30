@@ -29,6 +29,7 @@ Answer and write reports in Thai; keep technical terms in English. Code, comment
 - Never print, copy or commit secrets; never edit or commit `.env`.
 - Do not stop the dev server on port 3000. If you need `pnpm start`, use another port (`pnpm start -p 3100`). `pnpm build` and `next dev` share `.next`; if they clash, report it instead of deleting `.next`.
 - `pnpm test:integration` truncates the dev database. Always run `pnpm seed` afterwards.
+- Integration tests need PostgreSQL on `localhost:5432` (started by the owner with `docker compose up -d`; the `docker` command may not be on your PATH, so do not rely on it). If `pnpm test:integration` fails to connect (`ECONNREFUSED`), stop and report it at once; do not write the report as done with integration tests skipped.
 - Read the docs before coding: `docs/architecture.md`, `docs/schema.md`, `docs/adr/`, `docs/decisions.md`, `docs/design/`, and the task in `docs/tasks.md`. Next.js 16 differs from your training data: read `node_modules/next/dist/docs/` (see the block above).
 - Follow existing patterns: dashboard Server Actions go through `tenantAction()` and the action registry; Thai UI text comes from `src/i18n/th.ts`; dates and times are formatted only through `src/lib/time.ts` (Buddhist year); no parent-relative imports (ESLint enforces the boundaries).
 - Stay inside the brief. Anything out of scope goes in the report under "นอกขอบเขต", not into the code.

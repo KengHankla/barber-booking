@@ -39,9 +39,10 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-002 | ย้ายหน้า auth, หน้าแรกหลังบ้าน, ทีมงาน, 403 ไป antd | เสร็จ |
 | DEV-002-fix1 | แก้ /app/{slug} 500 (antd ใน Server Component), คอมเมนต์ที่หาย | เสร็จ |
 | DEV-003 | ย้ายหน้าบริการ, ช่าง, ตารางเวลา, วันหยุดไป antd | เสร็จ (1039457) |
-| DEV-004 | T2.9 availability service + public API | รอ GPT |
-| QA-001 | ทดสอบ availability API (isolation, DST, ขอบเวลา, rate limit) | รอ DEV-004 |
-| DEV-005 | T2.10 หน้าจองสาธารณะ /{slug} ดูอย่างเดียว (ไม่ใช้ antd) | รอ DEV-004 |
+| DEV-004 | T2.9 availability service + public API | เสร็จ |
+| DEV-004-fix1 | เขียน integration test ที่ค้าง, isolation matrix, ข้อความ error ไทย | เสร็จ |
+| QA-001 | ทดสอบ availability API (isolation, DST, ขอบเวลา, rate limit) | รอ GPT |
+| DEV-005 | T2.10 หน้าจองสาธารณะ /{slug} ดูอย่างเดียว (ไม่ใช้ antd) | รอ GPT |
 | DEV-006 | T2.11 seed M2 และตรวจ M2 DoD | รอ DEV-005 |
 | QA-002 | ทดสอบยอมรับ M2 แบบ e2e (Playwright + axe) | รอ DEV-006 |
 
