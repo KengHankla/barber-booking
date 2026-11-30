@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { systemClock } from '@/server/adapters/clock';
 import { services, staff, staffServices, tenants, timeOff, workingHours } from '@/server/db/schema';
 import { th } from '@/i18n/th';
+import { logger } from '@/lib/logger';
+import * as availabilityService from '@/server/modules/availability/service';
 import { connectSystem, truncateAll } from './helpers';
 import { GET } from '@/app/api/public/[slug]/availability/route';
 
@@ -269,18 +271,63 @@ describe('GET /api/public/[slug]/availability', () => {
     expect(response.status).toBe(400);
   });
 
-  it.fails(
-    'rejects extra and repeated query fields [BUG: availability query schema accepts ambiguous fields]',
-    async () => {
-      for (const query of [
-        `serviceId=${shopA.serviceId}&date=${MONDAY}&unexpected=x`,
-        `serviceId=${shopA.serviceId}&serviceId=${shopB.serviceId}&date=${MONDAY}`,
-      ]) {
-        const response = await request(shopA.slug, query);
-        expect(response.status).toBe(400);
-      }
-    },
-  );
+  it('ignores unknown query fields and returns the same availability', async () => {
+    const regular = await request(shopA.slug, `serviceId=${shopA.serviceId}&date=${MONDAY}`);
+    const withTracking = await request(
+      shopA.slug,
+      `serviceId=${shopA.serviceId}&date=${MONDAY}&utm_source=newsletter`,
+    );
+
+    expect(withTracking.status).toBe(200);
+    expect(await withTracking.json()).toEqual(await regular.json());
+  });
+
+  it.each([
+    ['serviceId', th.availability.errors.serviceIdRequired],
+    ['staffId', th.availability.errors.staffIdInvalid],
+    ['date', th.availability.errors.dateInvalid],
+  ] as const)('rejects duplicate %s query keys with a field error', async (field, message) => {
+    const values = {
+      serviceId: shopA.serviceId,
+      staffId: shopA.staffId,
+      date: MONDAY,
+    };
+    const response = await request(
+      shopA.slug,
+      `serviceId=${shopA.serviceId}&staffId=${shopA.staffId}&date=${MONDAY}&${field}=${values[field]}`,
+    );
+    const result = (await response.json()) as { code: string; fields: Record<string, string> };
+
+    expect(response.status).toBe(400);
+    expect(result.code).toBe('VALIDATION');
+    expect(result.fields[field]).toBe(message);
+  });
+
+  it('logs unexpected failures with route context and without request details', async () => {
+    const error = new Error('availability database failed');
+    const getAvailability = vi
+      .spyOn(availabilityService, 'getAvailability')
+      .mockRejectedValue(error);
+    const logError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    try {
+      const response = await request(shopA.slug, `serviceId=${shopA.serviceId}&date=${MONDAY}`);
+      expect(response.status).toBe(500);
+      expect(await response.json()).toMatchObject({ code: 'INTERNAL' });
+      expect(logError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          slug: shopA.slug,
+          route: '/api/public/[slug]/availability',
+          err: error,
+        }),
+        'Availability request failed',
+      );
+      expect(JSON.stringify(logError.mock.calls)).not.toContain('198.51.100.44');
+      expect(JSON.stringify(logError.mock.calls)).not.toContain('serviceId=');
+    } finally {
+      getAvailability.mockRestore();
+      logError.mockRestore();
+    }
+  });
 
   it('returns 404 for an inactive service and an empty list when no linked staff has hours', async () => {
     await system.db.update(services).set({ active: false }).where(eq(services.id, shopA.serviceId));

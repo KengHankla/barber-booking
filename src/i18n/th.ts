@@ -290,6 +290,9 @@ export const th = {
   availability: {
     errors: {
       uuidInvalid: 'กรุณาเลือกบริการหรือช่างให้ถูกต้อง',
+      serviceIdRequired: 'กรุณาเลือกบริการ',
+      staffIdInvalid: 'กรุณาเลือกช่างให้ถูกต้อง',
+      dateInvalid: 'กรุณาเลือกวันที่ให้ถูกต้อง',
     },
   },
   members: {

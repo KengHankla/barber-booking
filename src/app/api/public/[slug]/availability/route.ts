@@ -6,6 +6,8 @@ import {
   getAvailability,
 } from '@/server/modules/availability/service';
 import { availabilityQuerySchema } from '@/server/modules/availability/schema';
+import { logger } from '@/lib/logger';
+import { th } from '@/i18n/th';
 
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -15,9 +17,25 @@ export async function GET(
 ) {
   try {
     const { slug } = await context.params;
-    const parsed = availabilityQuerySchema.safeParse(
-      Object.fromEntries(new URL(request.url).searchParams),
+    const searchParams = new URL(request.url).searchParams;
+    const duplicateErrors = Object.fromEntries(
+      (['serviceId', 'staffId', 'date'] as const)
+        .filter((key) => searchParams.getAll(key).length > 1)
+        .map((key) => [
+          key,
+          key === 'serviceId'
+            ? th.availability.errors.serviceIdRequired
+            : key === 'staffId'
+              ? th.availability.errors.staffIdInvalid
+              : th.availability.errors.dateInvalid,
+        ]),
     );
+    if (Object.keys(duplicateErrors).length > 0) {
+      const error = new AppError('VALIDATION', undefined, { fields: duplicateErrors });
+      return NextResponse.json(toErrorBody(error), { status: 400, headers });
+    }
+
+    const parsed = availabilityQuerySchema.safeParse(Object.fromEntries(searchParams));
     if (!parsed.success) {
       const error = fromZodError(parsed.error);
       return NextResponse.json(toErrorBody(error), { status: 400, headers });
@@ -46,8 +64,15 @@ export async function GET(
       { headers },
     );
   } catch (error) {
-    return NextResponse.json(toErrorBody(error), {
-      status: httpStatusOf(toErrorBody(error).code),
+    const body = toErrorBody(error);
+    if (!(error instanceof AppError)) {
+      logger.error(
+        { err: error, slug: (await context.params).slug, route: '/api/public/[slug]/availability' },
+        'Availability request failed',
+      );
+    }
+    return NextResponse.json(body, {
+      status: httpStatusOf(body.code),
       headers,
     });
   }
