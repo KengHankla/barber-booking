@@ -65,7 +65,10 @@ Never reuse them anywhere else. Forgotten your changes? `pnpm db:reset && pnpm s
 Log in at http://localhost:3000/login. Owners see the team page (`/app/{shop}/members`), where
 they can create invitation links, and manage services (`/services`), providers including ones
 without a login (`/staff`), weekly hours and breaks per provider (`/hours`) and days off
-(`/time-off`); staff see only their own appointments area. You can also create a new shop at
+(`/time-off`); staff see only their own appointments area. The seeded M2 catalog includes
+haircuts, coloring, wash and blow-dry, hair spa, and one closed service. Providers have different
+capabilities, split shifts, lunch breaks, a shop holiday, and provider leave. Open the public
+availability demos at [ร้านสวยใจ](http://localhost:3000/suaijai) and [Kiwi Cuts](http://localhost:3000/kiwi-cuts). You can also create a new shop at
 `/signup`.
 
 ## Scripts
