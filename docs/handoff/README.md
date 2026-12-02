@@ -43,9 +43,11 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-004-fix1 | เขียน integration test ที่ค้าง, isolation matrix, ข้อความ error ไทย | เสร็จ |
 | QA-001 | ทดสอบ availability API (isolation, DST, ขอบเวลา, rate limit) | เสร็จ (พบบั๊ก 1 → DEV-004-fix2) |
 | DEV-004-fix2 | query key ซ้ำได้ 400 (field ไม่รู้จักให้ผ่าน), log error 500 ของ availability route | เสร็จ |
-| DEV-005 | T2.10 หน้าจองสาธารณะ /{slug} ดูอย่างเดียว (ไม่ใช้ antd) | รอ GPT |
+| DEV-005 | T2.10 หน้าจองสาธารณะ /{slug} ดูอย่างเดียว (ไม่ใช้ antd) | เสร็จ |
+| DEV-005-fix1 | hydration mismatch ลิงก์ที่มีการเลือก, ข้อความขัดกัน, ปุ่มต่อไป, เอา luxon ออกจาก bundle, title | เสร็จ |
 | DEV-006 | T2.11 seed M2 และตรวจ M2 DoD | รอ DEV-005 |
 | QA-002 | ทดสอบยอมรับ M2 แบบ e2e (Playwright + axe) | รอ DEV-006 |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้
+
 

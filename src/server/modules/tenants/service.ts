@@ -37,6 +37,11 @@ export interface SignUpResult {
   slug: string;
 }
 
+/** Public tenant identity lookup for the customer facing shop route. */
+export function getPublicTenantBySlug(slug: string) {
+  return findTenantBySlug(slug);
+}
+
 /**
  * Validates, hashes the password (outside the transaction: argon2 is slow) and creates
  * tenant + owner + membership atomically. Throws AppError VALIDATION (422) or CONFLICT (409,

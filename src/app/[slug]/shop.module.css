@@ -1,0 +1,23 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.card {
+  width: min(100%, 480px);
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+.card h1 {
+  font-size: var(--text-h2);
+}
+.icon {
+  display: block;
+  margin-bottom: var(--space-4);
+  color: var(--color-primary-600);
+  font-size: 40px;
+}

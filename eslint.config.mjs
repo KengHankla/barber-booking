@@ -293,6 +293,10 @@ export default defineConfig([
       'no-restricted-properties': 'off',
     },
   },
+  {
+    files: ['src/lib/time/format.ts'],
+    rules: { 'no-restricted-properties': 'off' },
+  },
 
   // Pure domain: runtime imports of config/db/adapters are errors, type imports are allowed.
   {

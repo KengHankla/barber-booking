@@ -42,6 +42,8 @@ export function listTimeZones(): string[] {
   return [...supportedSet()].map((zone) => CURRENT_NAME[zone] ?? zone).sort();
 }
 
+/** Device timezone, for comparing with the shop after client hydration. */
+
 /**
  * True for an IANA zone name the runtime knows: listed by `Intl.supportedValuesOf('timeZone')`
  * or an alias that resolves to a listed zone. Offsets and wrong capitalisation are rejected.
@@ -71,9 +73,6 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 /** True for a real calendar date written `YYYY-MM-DD` (rejects 2026-02-29, 2026-1-1). */
-export function isLocalDate(value: string): value is LocalDate {
-  return parseLocalDate(value) !== undefined;
-}
 
 /** Midnight UTC of the date, in ms; undefined when not a real `YYYY-MM-DD` date. */
 function parseLocalDate(value: string): number | undefined {
@@ -235,10 +234,4 @@ export function parseMinuteOfDay(text: string): number | undefined {
  * Formats a shop-local calendar date (`YYYY-MM-DD`, e.g. a day off) for people: Thai, Buddhist
  * year. The date is already local, so it is formatted at noon UTC in UTC (no zone shift).
  */
-export function formatLocalDate(
-  date: LocalDate,
-  format: Extract<DisplayFormat, 'date' | 'dateLong'> = 'date',
-): string {
-  const noon = new Date(requireLocalDate(date) + DAY_MS / 2);
-  return formatInZone(noon, 'UTC', format);
-}
+export { formatLocalDate, formatLocalWeekday, isLocalDate, systemTimeZone } from './time/format';

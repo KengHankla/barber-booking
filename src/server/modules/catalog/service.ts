@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { services, tenants } from '@/server/db/schema';
+import { services, staff, staffServices, tenants, workingHours } from '@/server/db/schema';
 import { withTenant } from '@/server/db/tenant';
 import type { TenantContext } from '@/server/modules/_shared/context';
 import { parseInput } from '@/server/modules/_shared/parse';
@@ -42,6 +42,48 @@ export interface ServiceList {
   /** ISO 4217 code of the shop (tenants.currency), for labels and formatting. */
   currency: string;
   services: ServiceRow[];
+}
+
+export interface PublicCatalog extends ServiceList {
+  staff: (BookableStaff & { serviceIds: string[] })[];
+  hasWorkingHours: boolean;
+}
+
+/** Public data for the booking landing page; all business rows remain inside the tenant RLS scope. */
+export async function getPublicCatalog(tenantId: string): Promise<PublicCatalog> {
+  return withTenant({ tenantId }, async (tx) => {
+    const [tenant] = await tx
+      .select({ currency: tenants.currency })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (!tenant) throw new AppError('NOT_FOUND');
+    const publicServices = await selectPublicServices(tx);
+    const publicStaff = await tx
+      .select({ id: staff.id, displayName: staff.displayName, serviceId: staffServices.serviceId })
+      .from(staff)
+      .innerJoin(staffServices, eq(staffServices.staffId, staff.id))
+      .innerJoin(services, eq(services.id, staffServices.serviceId))
+      .where(and(eq(staff.active, true), eq(services.active, true)))
+      .orderBy(asc(staff.sortOrder), asc(staff.displayName), asc(staff.id));
+    const [hours] = await tx.select({ staffId: workingHours.staffId }).from(workingHours).limit(1);
+    const staffById = new Map<string, BookableStaff & { serviceIds: string[] }>();
+    for (const row of publicStaff) {
+      const item = staffById.get(row.id) ?? {
+        id: row.id,
+        displayName: row.displayName,
+        serviceIds: [],
+      };
+      item.serviceIds.push(row.serviceId);
+      staffById.set(row.id, item);
+    }
+    return {
+      currency: tenant.currency,
+      services: publicServices,
+      staff: [...staffById.values()],
+      hasWorkingHours: Boolean(hours),
+    };
+  });
 }
 
 /** Every service of the shop, open and closed, in display order. */
