@@ -1,4 +1,4 @@
-﻿# Handoff: Claude ↔ GPT desktop
+# Handoff: Claude ↔ GPT desktop
 
 ทีมทำงานของโปรเจกต์นี้แบ่งเป็น
 
@@ -47,7 +47,7 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-005-fix1 | hydration mismatch ลิงก์ที่มีการเลือก, ข้อความขัดกัน, ปุ่มต่อไป, เอา luxon ออกจาก bundle, title | เสร็จ |
 | DEV-006 | T2.11 seed M2 และตรวจ M2 DoD | เสร็จ |
 | QA-002 | ทดสอบยอมรับ M2 แบบ e2e (Playwright + axe) | เสร็จ (พบบั๊ก 2 → DEV-007) |
-| DEV-007 | แก้ seed ช่วงพักผิดกฎ, checkbox label ซ้อน, test:e2e ค้าง, เอา test.fail ออก | รอ GPT |
+| DEV-007 | แก้ seed ช่วงพักผิดกฎ, checkbox label ซ้อน, test:e2e ค้าง, เอา test.fail ออก | เสร็จ |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้
 

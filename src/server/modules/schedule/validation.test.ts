@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SEEDED_WEEKLY_SCHEDULES } from '@/server/db/seed/schedule';
 import { validateWeeklySchedule, type DaySchedule } from './validation';
 
 const r = (startMinute: number, endMinute: number) => ({ startMinute, endMinute });
@@ -12,6 +13,16 @@ const codes = (days: DaySchedule[]) =>
   validateWeeklySchedule(days).map((i) => `${i.path.join('.')}:${i.code}`);
 
 describe('validateWeeklySchedule (US-07)', () => {
+  it('accepts every seeded provider schedule in both demo shops', () => {
+    for (const shop of ['Suai Jai', 'Kiwi Cuts']) {
+      for (const [providerIndex, schedule] of SEEDED_WEEKLY_SCHEDULES.entries()) {
+        expect(validateWeeklySchedule(schedule), `${shop}, provider ${providerIndex + 1}`).toEqual(
+          [],
+        );
+      }
+    }
+  });
+
   it('accepts 09:00-18:00 with lunch 12:00-13:00', () => {
     expect(codes([day([r(H(9), H(18))], [r(H(12), H(13))])])).toEqual([]);
   });

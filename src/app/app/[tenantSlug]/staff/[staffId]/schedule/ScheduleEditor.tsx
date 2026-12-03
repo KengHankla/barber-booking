@@ -271,17 +271,18 @@ export function ScheduleEditor(props: {
               <legend className={manage.srOnly}>{t.copyHeading}</legend>
               <div className={manage.choices}>
                 {others.map((s) => (
-                  <label key={s.id} className={manage.choice}>
-                    <Checkbox
-                      checked={targets.includes(s.id)}
-                      onChange={(e) =>
-                        setTargets((all) =>
-                          e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id),
-                        )
-                      }
-                    />
+                  <Checkbox
+                    key={s.id}
+                    className={manage.choice}
+                    checked={targets.includes(s.id)}
+                    onChange={(e) =>
+                      setTargets((all) =>
+                        e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id),
+                      )
+                    }
+                  >
                     {s.displayName}
-                  </label>
+                  </Checkbox>
                 ))}
               </div>
             </fieldset>

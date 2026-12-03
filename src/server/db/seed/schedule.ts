@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { addLocalDays, localDateOf, weekdayOf } from '@/lib/time';
 import type { Database } from '@/server/db/connection';
 import { staff, staffBreaks, timeOff, workingHours } from '@/server/db/schema';
+import type { DaySchedule } from '@/server/modules/schedule/validation';
 
 type SeedTx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -38,6 +39,26 @@ const HOURS = [
   ],
 ] as const;
 
+/** Weekly schedules written by this seed, using the same shape as the app validator. */
+export const SEEDED_WEEKLY_SCHEDULES: DaySchedule[][] = HOURS.map((ranges) =>
+  Array.from({ length: 7 }, (_, index) => {
+    const weekday = index + 1;
+    const shifts = ranges
+      .filter((range) => range.day === weekday)
+      .map((range) => ({ startMinute: range.start, endMinute: range.end }));
+    const lunch = { startMinute: 720, endMinute: 780 };
+    return {
+      weekday,
+      shifts,
+      breaks: shifts.some(
+        (shift) => lunch.startMinute >= shift.startMinute && lunch.endMinute <= shift.endMinute,
+      )
+        ? [lunch]
+        : [],
+    };
+  }),
+);
+
 export async function seedSchedule(
   tx: SeedTx,
   tenantId: string,
@@ -60,7 +81,6 @@ export async function seedSchedule(
     .delete(staffBreaks)
     .where(and(eq(staffBreaks.tenantId, tenantId), inArray(staffBreaks.staffId, providerIds)));
   for (const [index, provider] of providers.slice(0, 3).entries()) {
-    const breakDays = new Set<number>();
     for (const range of HOURS[index]!) {
       await tx.insert(workingHours).values({
         tenantId,
@@ -69,16 +89,17 @@ export async function seedSchedule(
         startMinute: range.start,
         endMinute: range.end,
       });
-      breakDays.add(range.day);
     }
-    for (const weekday of breakDays) {
-      await tx.insert(staffBreaks).values({
-        tenantId,
-        staffId: provider.id,
-        weekday,
-        startMinute: 720,
-        endMinute: 780,
-      });
+    for (const day of SEEDED_WEEKLY_SCHEDULES[index]!) {
+      for (const lunch of day.breaks) {
+        await tx.insert(staffBreaks).values({
+          tenantId,
+          staffId: provider.id,
+          weekday: day.weekday,
+          startMinute: lunch.startMinute,
+          endMinute: lunch.endMinute,
+        });
+      }
     }
   }
 

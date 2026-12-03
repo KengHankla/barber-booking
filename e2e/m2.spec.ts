@@ -1,4 +1,4 @@
-﻿import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const owner = { email: 'owner@suaijai.example.com', password: 'demo-owner-pass' };
@@ -42,12 +42,12 @@ async function login(page: Page, credentials: typeof owner) {
   await expect(page).toHaveURL(/\/app\//);
 }
 
-async function chooseBooking(page: Page, slug: string, provider = false) {
+async function chooseBooking(page: Page, slug: string, providerIndex?: number) {
   await page.goto(`/${slug}`);
   await page.getByRole('radio').first().click();
   await page
     .getByRole('radio')
-    .nth(provider ? 1 : 0)
+    .nth(providerIndex === undefined ? 0 : providerIndex + 1)
     .click();
   await page.locator('main footer button').click();
   await expect(page.locator('main section').first()).toBeVisible();
@@ -70,7 +70,7 @@ test('unknown shop shows P0 and returns 404', async ({ page }) => {
 });
 
 test('Suai Jai slots follow working hours and exclude lunch', async ({ page }) => {
-  await chooseBooking(page, 'suaijai', true);
+  await chooseBooking(page, 'suaijai', 0);
   const monday = (1 - new Date().getDay() + 7) % 7 || 7;
   await selectDate(page, monday);
   await checkA11y(page);
@@ -90,7 +90,7 @@ test('Suai Jai slots follow working hours and exclude lunch', async ({ page }) =
 });
 
 test('Kiwi slots use Auckland time and warn a Bangkok device', async ({ page }) => {
-  await chooseBooking(page, 'kiwi-cuts', true);
+  await chooseBooking(page, 'kiwi-cuts', 0);
   const friday = (5 - new Date().getDay() + 7) % 7 || 7;
   await selectDate(page, friday);
   await expect(page.getByRole('note')).toContainText('Pacific/Auckland');
@@ -113,10 +113,21 @@ test('shop holiday suggests the next available day and any staff hides provider 
   expect(labels.every((label) => /^([01]\d|2[0-3]):[0-5]\d$/.test(label.trim()))).toBeTruthy();
 });
 
+test('provider leave removes that provider slots while any staff remains available', async ({
+  page,
+}) => {
+  await chooseBooking(page, 'suaijai', 2);
+  await selectDate(page, 12);
+  await expect(page.getByText(thai.empty)).toBeVisible();
+
+  await chooseBooking(page, 'suaijai');
+  await selectDate(page, 12);
+  await expect(timeSlots(page).first()).toBeVisible();
+});
+
 test('Owner schedule page has no critical or serious accessibility violations', async ({
   page,
 }) => {
-  test.fail(true, 'BUG-QA002-001: schedule weekday checkboxes fail axe label rule');
   await login(page, owner);
   await page.goto('/app/suaijai/hours');
   await expect(page).toHaveURL(/\/schedule/);
@@ -131,10 +142,6 @@ test('Staff receives HTTP 403 on services page', async ({ page }) => {
 });
 
 test('Owner schedule changes are reflected in public availability', async ({ page }) => {
-  test.fail(
-    true,
-    'BUG-QA002-002: owner cannot save the seeded schedule because validation rejects its breaks',
-  );
   await login(page, owner);
   await page.goto('/app/suaijai/hours');
   await expect(page).toHaveURL(/\/schedule/);
@@ -146,10 +153,16 @@ test('Owner schedule changes are reflected in public availability', async ({ pag
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByRole('status')).toContainText(thai.saved);
 
-  await chooseBooking(page, 'suaijai', true);
+  await chooseBooking(page, 'suaijai', 0);
   const daysUntilWednesday = (3 - new Date().getDay() + 7) % 7 || 7;
   await selectDate(page, daysUntilWednesday);
   const labels = await timeSlots(page).allTextContents();
   expect(labels).not.toContain('09:00');
-  expect(labels).toContain('10:15');
+  expect(labels).toContain('10:30');
+
+  await page.goto('/app/suaijai/hours');
+  await wednesday.getByRole('combobox').first().click();
+  await page.getByText('10:00', { exact: true }).last().click();
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByRole('status')).toContainText(thai.saved);
 });
