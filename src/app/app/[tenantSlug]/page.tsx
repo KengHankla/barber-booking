@@ -1,7 +1,6 @@
-import ui from '@/components/ui/ui.module.css';
+import { Alert, Empty } from 'antd';
 import { th } from '@/i18n/th';
 import { requireTenantContext } from '@/server/auth/tenant-context';
-import styles from '@/app/app/app.module.css';
 
 /**
  * D1 dashboard home. Appointments arrive in M3; until then it shows the empty state, the shop
@@ -22,25 +21,23 @@ export default async function TenantDashboardPage({
   const t = th.app.dashboard;
 
   return (
-    <div className={styles.stack}>
-      {welcome && (
-        <div role="status" className={ui.successAlert}>
-          {th.signup.success}
-        </div>
-      )}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {welcome && <Alert role="status" type="success" showIcon title={th.signup.success} />}
       <div>
-        <h1 className={styles.title}>{isOwner ? t.ownerTitle : t.staffTitle}</h1>
-        <p className={styles.meta}>{t.timezoneNote(ctx.tenant.timezone)}</p>
+        <h1>{isOwner ? t.ownerTitle : t.staffTitle}</h1>
+        <p>{t.timezoneNote(ctx.tenant.timezone)}</p>
       </div>
       {unlinkedStaff ? (
-        <div role="status" className={ui.info}>
-          {th.app.staffNotLinked}
-        </div>
+        <Alert role="status" type="info" showIcon title={th.app.staffNotLinked} />
       ) : (
-        <div className={styles.empty}>
-          <p>{isOwner ? t.ownerEmpty : t.staffEmpty}</p>
-          {isOwner && <p className={styles.meta}>{t.bookingSoon}</p>}
-        </div>
+        <Empty
+          description={
+            <>
+              {isOwner ? t.ownerEmpty : t.staffEmpty}
+              {isOwner && <p>{t.bookingSoon}</p>}
+            </>
+          }
+        />
       )}
     </div>
   );

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import ui from '@/components/ui/ui.module.css';
+import { Alert, Button } from 'antd';
 import { th } from '@/i18n/th';
 import { getSessionUserId } from '@/server/auth/session';
 import { getInvitationForToken } from '@/server/modules/memberships/service';
@@ -24,9 +23,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <main id="main" className={styles.page}>
         <div className={styles.card}>
           <h1 className={styles.title}>{th.invite.title}</h1>
-          <div role="alert" className={ui.warning}>
-            {th.invite.invalid}
-          </div>
+          <Alert role="alert" type="warning" showIcon title={th.invite.invalid} />
         </div>
       </main>
     );
@@ -50,12 +47,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         {mode === 'login' ? (
           <>
             <p>{th.invite.existingAccount}</p>
-            <Link
-              className={ui.primary}
+            <Button
+              type="primary"
               href={`/login?callbackUrl=${encodeURIComponent(`/invite/${token}`)}`}
             >
               {th.invite.loginToAccept}
-            </Link>
+            </Button>
           </>
         ) : (
           <InviteForm token={token} email={invitation.email} mode={mode} />

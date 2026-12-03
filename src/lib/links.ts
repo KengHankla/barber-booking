@@ -61,8 +61,11 @@ export function verifyLink(
   const parsed = parseLinkToken(input.token);
   if (!parsed) return false;
   const expected = hmac({ kind: input.kind, id: parsed.id, version: input.version }, secret);
-  const given = Buffer.from(parsed.signature, 'base64url');
+  // Compare the encoded strings, not decoded bytes: the last base64url char has
+  // 2 unused bits, so decoding would accept 4 spellings of one signature.
+  const given = Buffer.from(parsed.signature, 'utf8');
+  const wanted = Buffer.from(expected.toString('base64url'), 'utf8');
   // Length is public (fixed by the format) so this early return leaks nothing.
-  if (given.length !== expected.length) return false;
-  return timingSafeEqual(given, expected);
+  if (given.length !== wanted.length) return false;
+  return timingSafeEqual(given, wanted);
 }

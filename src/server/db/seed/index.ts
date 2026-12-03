@@ -4,6 +4,8 @@ import type { Database } from '@/server/db/connection';
 import { memberships, staff, tenants, users } from '@/server/db/schema';
 import { DEMO_SHOPS } from './tenants';
 import { DEMO_ACCOUNTS } from './users';
+import { seedCatalog } from './catalog';
+import { seedSchedule } from './schedule';
 
 export { DEMO_SHOPS, type DemoShop } from './tenants';
 export { DEMO_ACCOUNTS, type DemoAccount } from './users';
@@ -81,6 +83,13 @@ export async function seedDemo(db: Database): Promise<SeedSummary> {
           await tx.insert(staff).values({ tenantId, userId, displayName: account.providerName });
         }
       }
+    }
+
+    for (const shop of DEMO_SHOPS) {
+      await seedCatalog(tx, tenantIds.get(shop.slug)!, shop.slug);
+    }
+    for (const shop of DEMO_SHOPS) {
+      await seedSchedule(tx, tenantIds.get(shop.slug)!, shop.slug, shop.timezone, new Date());
     }
   });
 

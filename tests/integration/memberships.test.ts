@@ -130,7 +130,9 @@ describe('getInvitationForToken', () => {
 
   it('rejects a tampered or foreign-signed token', async () => {
     const { token, invitationId } = await invite('staff@team.test');
-    const tampered = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A');
+    // Flip a middle char: it always changes the decoded signature bytes.
+    const at = token.length - 10;
+    const tampered = token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
     expect(await getInvitationForToken(tampered, deps())).toEqual({ status: 'invalid' });
     const forged = signLink({ kind: 'invitation', id: invitationId, version: 1 }, 'x'.repeat(40));
     expect(await getInvitationForToken(forged, deps())).toEqual({ status: 'invalid' });

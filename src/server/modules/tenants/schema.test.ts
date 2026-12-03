@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { RESERVED_SLUGS, isReservedSlug } from './reserved-slugs';
-import { PASSWORD_MIN_LENGTH, signupSchema, slugSchema, suggestSlug } from './schema';
+import {
+  PASSWORD_MIN_LENGTH,
+  shopSettingsSchema,
+  signupSchema,
+  slugSchema,
+  suggestSlug,
+} from './schema';
 
 const valid = {
   shopName: '  ร้านสวยใจ ',
@@ -127,5 +133,33 @@ describe('suggestSlug', () => {
 
   it('increments an existing numeric suffix', () => {
     expect(suggestSlug('suaijai-2')).toBe('suaijai-3');
+  });
+});
+
+describe('shopSettingsSchema (US-09)', () => {
+  it('trims the name and accepts an IANA zone', () => {
+    expect(shopSettingsSchema.parse({ name: '  ร้านใหม่ ', timezone: 'Pacific/Auckland' })).toEqual({
+      name: 'ร้านใหม่',
+      timezone: 'Pacific/Auckland',
+    });
+  });
+
+  it.each(['Mars/Olympus', '+07:00', 'asia/bangkok', '', 42])(
+    'rejects timezone %j with a Thai message',
+    (timezone) => {
+      const result = shopSettingsSchema.safeParse({ name: 'ร้าน', timezone });
+      expect(result.success).toBe(false);
+      expect(result.error!.issues[0]!.path).toEqual(['timezone']);
+      expect(result.error!.issues[0]!.message).toMatch(/เขตเวลา/);
+    },
+  );
+
+  it('requires a name of at most 100 characters', () => {
+    expect(shopSettingsSchema.safeParse({ name: '   ', timezone: 'Asia/Bangkok' }).success).toBe(
+      false,
+    );
+    expect(
+      shopSettingsSchema.safeParse({ name: 'ก'.repeat(101), timezone: 'Asia/Bangkok' }).success,
+    ).toBe(false);
   });
 });

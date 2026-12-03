@@ -1,9 +1,10 @@
 'use client';
 
+import { App, Button, Form, Input, Select } from 'antd';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition, type FormEvent } from 'react';
-import { TextField } from '@/components/ui/TextField';
-import ui from '@/components/ui/ui.module.css';
+import { useState, useTransition } from 'react';
+import { ActionNoticeArea, requiredMark } from '@/components/admin/form-kit';
+import { toFormFailure, type ActionNotice } from '@/components/admin/action-errors';
 import { th } from '@/i18n/th';
 import type { ActionResult } from '@/lib/errors';
 import type { MemberRole } from '@/server/modules/memberships/schema';
@@ -32,16 +33,13 @@ interface Invitation {
   token: string;
 }
 
-type Notice = { kind: 'success' | 'error'; text: string } | null;
-
 const t = th.members;
 
 function CopyButton({ path }: { path: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className={ui.secondary}
+    <Button
+      type="default"
       onClick={async () => {
         await navigator.clipboard.writeText(`${window.location.origin}${path}`);
         setCopied(true);
@@ -49,7 +47,7 @@ function CopyButton({ path }: { path: string }) {
       }}
     >
       {copied ? `✓ ${t.copied}` : t.copyLink}
-    </button>
+    </Button>
   );
 }
 
@@ -60,11 +58,10 @@ export function MembersPanel(props: {
   invitations: Invitation[];
 }) {
   const router = useRouter();
+  const { modal } = App.useApp();
+  const [inviteForm] = Form.useForm<{ email: string; role: MemberRole }>();
   const [pending, startTransition] = useTransition();
-  const [notice, setNotice] = useState<Notice>(null);
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<MemberRole>('staff');
-  const [emailError, setEmailError] = useState<string | undefined>();
+  const [notice, setNotice] = useState<ActionNotice>(null);
   const [createdPath, setCreatedPath] = useState<string | null>(null);
 
   const run = <T,>(
@@ -78,37 +75,50 @@ export function MembersPanel(props: {
         onOk(result.data);
         router.refresh();
       } else {
-        setNotice({ kind: 'error', text: result.error.message });
+        setNotice(toFormFailure(result.error, [] as const, t.errorSummary).notice);
         onFail?.(result);
       }
     });
 
-  const onInvite = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const onInvite = (values: { email: string; role: MemberRole }) => {
     if (pending) return;
-    setEmailError(undefined);
     setCreatedPath(null);
     run(
-      () => inviteMemberAction(props.slug, { email, role }),
+      () => inviteMemberAction(props.slug, values),
       (data) => {
         setCreatedPath(data.path);
-        setEmail('');
+        inviteForm.resetFields();
         setNotice({ kind: 'success', text: t.inviteCreated });
       },
       (failure) => {
-        const field = failure.error.fields?.email;
-        if (field) {
-          setEmailError(field);
-          setNotice(null);
-          document.getElementById('invite-email')?.focus();
-        }
+        const failureForm = toFormFailure(
+          failure.error,
+          ['email', 'role'] as const,
+          t.errorSummary,
+        );
+        inviteForm.setFields(failureForm.fields);
+        setNotice(failureForm.notice);
+        if (failureForm.firstField) inviteForm.focusField(failureForm.firstField);
       },
     );
   };
 
   const onRoleChange = (member: Member, next: MemberRole) => {
     if (next === member.role) return;
-    if (next === 'owner' && !window.confirm(t.promoteConfirm)) return;
+    if (next === 'owner') {
+      modal.confirm({
+        title: t.promoteConfirm,
+        okText: th.common.confirm,
+        cancelText: th.common.cancel,
+        onOk: () =>
+          run(
+            () =>
+              changeMemberRoleAction(props.slug, { membershipId: member.membershipId, role: next }),
+            () => setNotice({ kind: 'success', text: t.roleChanged }),
+          ),
+      });
+      return;
+    }
     run(
       () => changeMemberRoleAction(props.slug, { membershipId: member.membershipId, role: next }),
       () => setNotice({ kind: 'success', text: t.roleChanged }),
@@ -116,35 +126,36 @@ export function MembersPanel(props: {
   };
 
   const onRemove = (member: Member) => {
-    if (!window.confirm(t.removeConfirm(member.name))) return;
-    run(
-      () => removeMemberAction(props.slug, { membershipId: member.membershipId }),
-      () => setNotice({ kind: 'success', text: t.removed }),
-    );
+    modal.confirm({
+      title: t.removeConfirm(member.name),
+      okText: th.common.confirm,
+      cancelText: th.common.cancel,
+      onOk: () =>
+        run(
+          () => removeMemberAction(props.slug, { membershipId: member.membershipId }),
+          () => setNotice({ kind: 'success', text: t.removed }),
+        ),
+    });
   };
 
   const onRevoke = (invitation: Invitation) => {
-    if (!window.confirm(t.revokeConfirm)) return;
-    run(
-      () => revokeInvitationAction(props.slug, { invitationId: invitation.id }),
-      () => setNotice({ kind: 'success', text: t.revoked }),
-    );
+    modal.confirm({
+      title: t.revokeConfirm,
+      okText: th.common.confirm,
+      cancelText: th.common.cancel,
+      onOk: () =>
+        run(
+          () => revokeInvitationAction(props.slug, { invitationId: invitation.id }),
+          () => setNotice({ kind: 'success', text: t.revoked }),
+        ),
+    });
   };
 
   return (
     <div className={styles.stack} aria-busy={pending}>
       <h1 className={styles.title}>{t.title}</h1>
 
-      <div aria-live="polite">
-        {notice && (
-          <div
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={notice.kind === 'error' ? ui.danger : ui.successAlert}
-          >
-            {notice.text}
-          </div>
-        )}
-      </div>
+      <ActionNoticeArea notice={notice} />
 
       <section aria-labelledby="members-heading" className={styles.section}>
         <h2 id="members-heading" className={styles.heading}>
@@ -167,25 +178,21 @@ export function MembersPanel(props: {
                     <span className={styles.srOnly}>
                       {t.changeRole} {member.name}
                     </span>
-                    <select
-                      className={styles.select}
+                    <Select
+                      aria-label={`${t.changeRole} ${member.name}`}
                       value={member.role}
                       disabled={pending}
-                      onChange={(e) => onRoleChange(member, e.target.value as MemberRole)}
-                    >
-                      <option value="staff">{th.app.roles.staff}</option>
-                      <option value="owner">{th.app.roles.owner}</option>
-                    </select>
+                      onChange={(value: MemberRole) => onRoleChange(member, value)}
+                      options={[
+                        { value: 'staff', label: th.app.roles.staff },
+                        { value: 'owner', label: th.app.roles.owner },
+                      ]}
+                    />
                   </label>
-                  <button
-                    type="button"
-                    className={ui.secondary}
-                    disabled={pending}
-                    onClick={() => onRemove(member)}
-                  >
+                  <Button disabled={pending} onClick={() => onRemove(member)}>
                     {t.remove}
                     <span className={styles.srOnly}> {member.name}</span>
-                  </button>
+                  </Button>
                 </div>
               </li>
             );
@@ -198,37 +205,33 @@ export function MembersPanel(props: {
           {t.inviteHeading}
         </h2>
         <p className={styles.meta}>{t.inviteHelp}</p>
-        <form className={styles.form} onSubmit={onInvite} noValidate>
-          <TextField
-            id="invite-email"
+        <Form
+          form={inviteForm}
+          className={styles.form}
+          layout="vertical"
+          requiredMark={requiredMark}
+          onFinish={onInvite}
+        >
+          <Form.Item
             name="email"
-            type="email"
             label={t.inviteEmail}
             required
-            autoComplete="off"
-            inputMode="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={emailError}
-          />
-          <div className={ui.field}>
-            <label htmlFor="invite-role" className={ui.label}>
-              {t.inviteRole}
-            </label>
-            <select
-              id="invite-role"
-              className={styles.select}
-              value={role}
-              onChange={(e) => setRole(e.target.value as MemberRole)}
-            >
-              <option value="staff">{th.app.roles.staff}</option>
-              <option value="owner">{th.app.roles.owner}</option>
-            </select>
-          </div>
-          <button type="submit" className={ui.primary} aria-disabled={pending}>
+            rules={[{ required: true }, { type: 'email' }]}
+          >
+            <Input id="invite-email" autoComplete="off" inputMode="email" />
+          </Form.Item>
+          <Form.Item name="role" label={t.inviteRole} required>
+            <Select
+              options={[
+                { value: 'staff', label: th.app.roles.staff },
+                { value: 'owner', label: th.app.roles.owner },
+              ]}
+            />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={pending}>
             {pending ? t.inviteSubmitting : t.inviteSubmit}
-          </button>
-        </form>
+          </Button>
+        </Form>
         {createdPath && (
           <div className={styles.created}>
             <code className={styles.link}>{createdPath}</code>
@@ -256,15 +259,10 @@ export function MembersPanel(props: {
                 </div>
                 <div className={styles.actions}>
                   {!inv.expired && <CopyButton path={`/invite/${inv.token}`} />}
-                  <button
-                    type="button"
-                    className={ui.secondary}
-                    disabled={pending}
-                    onClick={() => onRevoke(inv)}
-                  >
+                  <Button disabled={pending} onClick={() => onRevoke(inv)}>
                     {t.revoke}
                     <span className={styles.srOnly}> {inv.email}</span>
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}

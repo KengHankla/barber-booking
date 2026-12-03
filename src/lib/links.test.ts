@@ -49,6 +49,23 @@ describe('verifyLink', () => {
     expect(verifyLink({ kind: 'appointment', token: tampered, version: 2 }, SECRET)).toBe(false);
   });
 
+  it('rejects a non-canonical signature that decodes to the same bytes', () => {
+    // 32 bytes need 43 base64url chars; the last char carries 2 unused low bits,
+    // so 4 different chars decode to the same bytes. Only the canonical one is valid.
+    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const lastValue = ALPHABET.indexOf(token.at(-1)!);
+    const variants = [1, 2, 3].map(
+      (bits) => ALPHABET[(lastValue & ~3) | ((lastValue + bits) & 3)]!,
+    );
+    for (const ch of variants) {
+      const variant = token.slice(0, -1) + ch;
+      expect(Buffer.from(variant.split('.')[1]!, 'base64url')).toEqual(
+        Buffer.from(token.split('.')[1]!, 'base64url'),
+      );
+      expect(verifyLink({ kind: 'appointment', token: variant, version: 2 }, SECRET)).toBe(false);
+    }
+  });
+
   it('rejects a signature made with another secret (rotation revokes all links)', () => {
     const foreign = signLink({ kind: 'appointment', id: ID, version: 2 }, OTHER_SECRET);
     expect(verifyLink({ kind: 'appointment', token: foreign, version: 2 }, SECRET)).toBe(false);

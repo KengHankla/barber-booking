@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, parseEnv } from './env';
+import { EnvError, parseBookingEnv, parseEnv } from './env';
 
 const valid = {
   NODE_ENV: 'test',
@@ -65,5 +65,59 @@ describe('parseEnv', () => {
     expect(message).toMatch(/AUTH_SECRET: must be at least 32 characters/);
     expect(message).not.toContain('topsecretpw');
     expect(message).not.toContain(shortSecret);
+  });
+});
+
+describe('BOOKING_* (architecture.md 10.1)', () => {
+  it('defaults every value when unset', () => {
+    expect(parseBookingEnv({})).toEqual({
+      BOOKING_HOLD_MINUTES: 10,
+      BOOKING_REMINDER_HOURS_BEFORE: 24,
+      BOOKING_CANCEL_DEADLINE_HOURS: 24,
+      BOOKING_MIN_NOTICE_MINUTES: 120,
+      BOOKING_MAX_ADVANCE_DAYS: 60,
+      BOOKING_SLOT_STEP_MINUTES: 30,
+    });
+    expect(parseEnv(valid).BOOKING_HOLD_MINUTES).toBe(10);
+  });
+
+  it('treats an empty value as unset', () => {
+    expect(parseBookingEnv({ BOOKING_HOLD_MINUTES: '' }).BOOKING_HOLD_MINUTES).toBe(10);
+  });
+
+  it.each([
+    ['BOOKING_HOLD_MINUTES', '1', '60', ['0', '61']],
+    ['BOOKING_REMINDER_HOURS_BEFORE', '1', '168', ['0', '169']],
+    ['BOOKING_CANCEL_DEADLINE_HOURS', '0', '168', ['-1', '169']],
+    ['BOOKING_MIN_NOTICE_MINUTES', '0', '10080', ['-1', '10081']],
+    ['BOOKING_MAX_ADVANCE_DAYS', '1', '365', ['0', '366']],
+  ] as const)('%s accepts %s..%s and rejects outside', (key, min, max, bad) => {
+    expect(parseBookingEnv({ [key]: min })[key]).toBe(Number(min));
+    expect(parseBookingEnv({ [key]: ` ${max} ` })[key]).toBe(Number(max));
+    for (const value of [...bad, '1.5', 'abc', '1e2']) {
+      expect(() => parseBookingEnv({ [key]: value })).toThrow(EnvError);
+      expect(() => parseBookingEnv({ [key]: value })).toThrow(
+        new RegExp(`${key}: must be an integer from ${min} to ${max}`),
+      );
+    }
+  });
+
+  it('BOOKING_SLOT_STEP_MINUTES accepts only 5, 10, 15, 20, 30, 60', () => {
+    for (const ok of [5, 10, 15, 20, 30, 60]) {
+      expect(
+        parseBookingEnv({ BOOKING_SLOT_STEP_MINUTES: String(ok) }).BOOKING_SLOT_STEP_MINUTES,
+      ).toBe(ok);
+    }
+    for (const bad of ['0', '7', '25', '45', '120', 'x']) {
+      expect(() => parseBookingEnv({ BOOKING_SLOT_STEP_MINUTES: bad })).toThrow(
+        /BOOKING_SLOT_STEP_MINUTES: must be one of 5, 10, 15, 20, 30, 60/,
+      );
+    }
+  });
+
+  it('the full app env fails with the variable name when a policy value is out of range', () => {
+    expect(() => parseEnv({ ...valid, BOOKING_MAX_ADVANCE_DAYS: '400' })).toThrow(
+      /BOOKING_MAX_ADVANCE_DAYS: must be an integer from 1 to 365/,
+    );
   });
 });

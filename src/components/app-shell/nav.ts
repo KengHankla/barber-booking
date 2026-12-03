@@ -11,6 +11,7 @@ export type NavKey =
   | 'newAppointment'
   | 'services'
   | 'members'
+  | 'staff'
   | 'hours'
   | 'holidays'
   | 'reports'
@@ -41,16 +42,19 @@ const DEFINITIONS: NavDefinition[] = [
     key: 'services',
     path: '/services',
     permission: 'catalog.manage',
-    ready: false,
+    ready: true,
     primary: false,
   },
   { key: 'members', path: '/members', permission: 'members.manage', ready: true, primary: true },
-  { key: 'hours', path: '/hours', permission: 'schedule.manage', ready: false, primary: false },
+  // Providers (T2.3). Not a separate screen in the sitemap (S2 covers team + providers); own
+  // entry because providers without a login are managed apart from the members list.
+  { key: 'staff', path: '/staff', permission: 'catalog.manage', ready: true, primary: false },
+  { key: 'hours', path: '/hours', permission: 'schedule.manage', ready: true, primary: false },
   {
     key: 'holidays',
     path: '/time-off',
     permission: 'schedule.manage',
-    ready: false,
+    ready: true,
     primary: false,
   },
   { key: 'reports', path: '/reports', permission: 'reports.view', ready: false, primary: true },
@@ -58,7 +62,7 @@ const DEFINITIONS: NavDefinition[] = [
     key: 'settings',
     path: '/settings',
     permission: 'settings.manage',
-    ready: false,
+    ready: true,
     primary: false,
   },
 ];

@@ -1,0 +1,25 @@
+/*
+ * Global rules for antd pages (ADR-0008). Loaded only with AdminProviders (dashboard + auth).
+ * Keep this file tiny: style antd through src/styles/antd-theme.ts first.
+ */
+
+/* One visible focus ring everywhere (design-tokens.md section 5), also on antd controls whose
+   own focus style is a faint primary outline or box-shadow. */
+[class^='ant-']:focus-visible,
+[class*=' ant-']:focus-visible {
+  outline: 3px solid var(--color-focus-ring) !important;
+  outline-offset: 2px;
+}
+
+/* requiredMark (components/admin/form-kit.tsx): "(จำเป็น)" after the label. */
+.form-required-mark {
+  margin-inline-start: var(--space-1);
+  color: var(--color-ink-600);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.form-notice-list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}

@@ -42,6 +42,8 @@ const PUBLIC_SERVER_ACTIONS: Record<string, { exports: string[]; why: string }> 
 /** Route Handlers outside the tenantAction registry. */
 const PUBLIC_ROUTES: Record<string, string> = {
   'src/app/api/auth/[...nextauth]/route.ts': 'Auth.js login/logout/session (US-02)',
+  'src/app/api/public/[slug]/availability/route.ts':
+    'Public availability (tenant-scoped service and staff lookup)',
 };
 
 /**
@@ -51,6 +53,12 @@ const PUBLIC_ROUTES: Record<string, string> = {
 const PAGE_ACCESS: Record<string, 'member' | Action> = {
   'src/app/app/[tenantSlug]/page.tsx': 'member',
   'src/app/app/[tenantSlug]/members/page.tsx': 'members.manage',
+  'src/app/app/[tenantSlug]/settings/page.tsx': 'settings.manage',
+  'src/app/app/[tenantSlug]/services/page.tsx': 'catalog.manage',
+  'src/app/app/[tenantSlug]/staff/page.tsx': 'catalog.manage',
+  'src/app/app/[tenantSlug]/hours/page.tsx': 'schedule.manage',
+  'src/app/app/[tenantSlug]/staff/[staffId]/schedule/page.tsx': 'schedule.manage',
+  'src/app/app/[tenantSlug]/time-off/page.tsx': 'schedule.manage',
 };
 
 /**
@@ -91,6 +99,19 @@ describe('coverage: every entry point is in the matrix', () => {
         'members.changeRole',
         'members.remove',
         'members.revokeInvitation',
+        'settings.update',
+        'services.create',
+        'services.update',
+        'services.setActive',
+        'staff.create',
+        'staff.rename',
+        'staff.setActive',
+        'staff.setServices',
+        'staff.linkUser',
+        'schedule.save',
+        'schedule.copy',
+        'timeOff.create',
+        'timeOff.delete',
       ]),
     );
   });

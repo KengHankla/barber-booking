@@ -75,7 +75,18 @@ export async function seedTwoTenants(db: Database): Promise<TwoTenants> {
 
 /** Fingerprint of all tenant data, to prove a refused call changed nothing. */
 export async function dataFingerprint(db: Database): Promise<string> {
-  const tables = ['tenants', 'users', 'memberships', 'invitations', 'staff'];
+  const tables = [
+    'tenants',
+    'users',
+    'memberships',
+    'invitations',
+    'staff',
+    'services',
+    'staff_services',
+    'working_hours',
+    'staff_breaks',
+    'time_off',
+  ];
   const parts: string[] = [];
   for (const table of tables) {
     const [row] = await db.execute<{ h: string }>(

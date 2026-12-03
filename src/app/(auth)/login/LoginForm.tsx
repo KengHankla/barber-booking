@@ -1,29 +1,27 @@
 'use client';
 
+import { Alert, Button, Form, Input, Typography } from 'antd';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
-import { PasswordField, TextField } from '@/components/ui/TextField';
-import ui from '@/components/ui/ui.module.css';
+import { useEffect, useState, useTransition } from 'react';
 import { th } from '@/i18n/th';
 import styles from '@/app/(auth)/auth.module.css';
 
 const RATE_LIMITED = 'RATE_LIMITED';
+interface Values {
+  email: string;
+  password: string;
+}
 
 /** Same-origin path only (mirrors server/auth/route.ts safeCallbackPath). */
 function safePath(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\'))
     return '/app';
-  }
   return value;
 }
-
 function formatWait(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
-
 function retryAfterFrom(url: string | null | undefined): number | null {
   if (!url) return null;
   try {
@@ -41,30 +39,27 @@ export function LoginForm(props: {
   initialRetryAfter: number | null;
 }) {
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [form] = Form.useForm<Values>();
   const [error, setError] = useState<'invalid' | 'rate_limited' | null>(
     props.initialError === RATE_LIMITED ? 'rate_limited' : props.initialError ? 'invalid' : null,
   );
   const [lockedFor, setLockedFor] = useState<number | null>(props.initialRetryAfter);
   const [pending, startTransition] = useTransition();
-  const alertRef = useRef<HTMLDivElement>(null);
-
-  // Countdown while rate limited; the button is disabled until it reaches 0.
   const locked = lockedFor !== null && lockedFor > 0;
+  // Countdown while rate limited; the button is disabled until it reaches 0.
   useEffect(() => {
     if (!locked) return;
-    const timer = setInterval(() => {
-      setLockedFor((s) => (s === null || s <= 1 ? null : s - 1));
-    }, 1000);
+    const timer = setInterval(
+      () => setLockedFor((s) => (s === null || s <= 1 ? null : s - 1)),
+      1000,
+    );
     return () => clearInterval(timer);
   }, [locked]);
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const onFinish = (values: Values) => {
     if (pending || locked) return;
+    setError(null);
     startTransition(async () => {
-      const result = await signIn('credentials', { email, password, redirect: false });
+      const result = await signIn('credentials', { ...values, redirect: false });
       if (result?.ok && !result.error) {
         router.replace(safePath(props.callbackUrl));
         router.refresh();
@@ -73,64 +68,53 @@ export function LoginForm(props: {
       if (result?.status === 429 || result?.error === RATE_LIMITED) {
         setError('rate_limited');
         setLockedFor(retryAfterFrom(result?.url) ?? 60);
-      } else {
-        setError('invalid');
-      }
-      setPassword('');
-      alertRef.current?.focus();
+      } else setError('invalid');
+      form.setFieldValue('password', '');
+      form.focusField('email');
     });
   };
-
-  let message: string | null = null;
-  if (error === 'rate_limited') {
-    message = locked ? th.login.rateLimited(formatWait(lockedFor)) : th.errors.RATE_LIMITED;
-  } else if (error === 'invalid') {
-    message = th.login.invalid;
-  }
-
+  const message =
+    error === 'rate_limited'
+      ? locked
+        ? th.login.rateLimited(formatWait(lockedFor!))
+        : th.errors.RATE_LIMITED
+      : error === 'invalid'
+        ? th.login.invalid
+        : null;
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate aria-busy={pending}>
+    <Form
+      form={form}
+      name="login"
+      layout="vertical"
+      requiredMark={false}
+      onFinish={onFinish}
+      className={styles.form}
+      aria-busy={pending}
+    >
       {props.loggedOut && !error && (
-        <div role="status" className={ui.info}>
-          {th.login.loggedOut}
-        </div>
+        <Typography.Paragraph role="status">{th.login.loggedOut}</Typography.Paragraph>
       )}
       {message && (
-        <div
-          ref={alertRef}
-          tabIndex={-1}
+        <Alert
           role="alert"
-          className={error === 'rate_limited' ? ui.warning : ui.danger}
-        >
-          {message}
-        </div>
+          type={error === 'rate_limited' ? 'warning' : 'error'}
+          showIcon
+          title={message}
+        />
       )}
-      <TextField
-        id="email"
-        type="email"
-        label={th.login.email}
-        required
-        autoComplete="username"
-        inputMode="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
-      <PasswordField
-        id="password"
-        label={th.login.password}
-        required
-        autoComplete="current-password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-      <button
-        type="submit"
-        className={ui.primary}
-        aria-disabled={pending || locked}
-        disabled={locked}
-      >
-        {pending ? th.login.submitting : th.login.submit}
-      </button>
-    </form>
+      <Form.Item name="email" label={th.login.email} rules={[{ required: true }]}>
+        <Input type="email" autoComplete="username" inputMode="email" />
+      </Form.Item>
+      <Form.Item name="password" label={th.login.password} rules={[{ required: true }]}>
+        <Input.Password autoComplete="current-password" />
+      </Form.Item>
+      <Button type="primary" htmlType="submit" loading={pending} disabled={locked}>
+        {pending
+          ? th.login.submitting
+          : locked
+            ? th.login.rateLimited(formatWait(lockedFor!))
+            : th.login.submit}
+      </Button>
+    </Form>
   );
 }

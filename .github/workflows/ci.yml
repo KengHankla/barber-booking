@@ -65,6 +65,11 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      # Unit tests again with coverage: enforces the per-file thresholds in vitest.config.ts
+      # (slot engine: branches/statements >= 95%, T2.8).
+      - name: Unit test coverage
+        run: pnpm test:coverage
+
       - name: Migrate (twice, must be idempotent)
         run: pnpm db:migrate && pnpm db:migrate
 
