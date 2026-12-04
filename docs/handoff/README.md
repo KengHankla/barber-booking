@@ -48,6 +48,14 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-006 | T2.11 seed M2 และตรวจ M2 DoD | เสร็จ |
 | QA-002 | ทดสอบยอมรับ M2 แบบ e2e (Playwright + axe) | เสร็จ (พบบั๊ก 2 → DEV-007) |
 | DEV-007 | แก้ seed ช่วงพักผิดกฎ, checkbox label ซ้อน, test:e2e ค้าง, เอา test.fail ออก | เสร็จ |
+| DEV-008 | T3.1 schema นัดหมาย + exclusion constraint (migration 0005) | รอ GPT |
+| DEV-009 | T3.2 state machine + T3.3 bookAppointment + ต่อ availability | รอ DEV-008 |
+| QA-003 | T3.6 concurrency test harness (ยิงพร้อมกัน, วน 20 รอบ) | รอ DEV-009 |
+| DEV-010 | T3.4 public POST API จองนัด | รอ QA-003 |
+| DEV-011 | T3.5 ฟอร์มจอง + หน้ายืนยัน (ไม่ใช้ antd) | รอ DEV-010 |
+| DEV-012 | T3.7 เตือนนัดชนวันหยุด + กันเปลี่ยน timezone | รอ DEV-009 |
+| DEV-013 | T3.8 เอกสาร booking-concurrency.md (อังกฤษ) | รอ QA-003 |
+| QA-004 | ทดสอบยอมรับ M3 แบบ e2e | รอ DEV-011, DEV-012, DEV-013 |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้
 
