@@ -402,7 +402,7 @@ ALTER TABLE appointments ADD CONSTRAINT appointments_no_overlap
 ### รายละเอียดที่ต้องรู้
 
 - **`'[)'` half-open**: 10:00-11:00 กับ 11:00-12:00 ติดกันได้ ไม่ถือว่าชน
-- **`WHERE` กรองสถานะ**: `cancelled`, `expired`, `completed`, `no_show` ไม่กัน slot นัดที่ยกเลิกแล้วจึงจองใหม่ได้ (US-12) `pending_payment` กันไว้ = hold
+- **`WHERE` กรองสถานะ**: มีเพียง `pending_payment` และ `confirmed` ที่กัน slot; `completed`, `no_show`, `cancelled` และ `expired` ไม่กัน slot เพื่อให้ช่างรับ walk-in หลัง no-show ได้ แม้อยู่ในช่วงเวลานัดเดิม
 - **Hold ที่หมดอายุยังกัน slot จนกว่า job จะเปลี่ยนเป็น `expired`** เพราะ constraint อ้าง `now()` ไม่ได้ (predicate ต้อง immutable) แก้โดย (ก) `tick()` sweep ทุก ~5 วินาที (ข) ตอนจองทำ lazy sweep ใน tx เดียวกันก่อน INSERT: `UPDATE appointments SET status='expired' WHERE staff_id=$1 AND status='pending_payment' AND hold_expires_at <= now() AND tstzrange(starts_at,ends_at) && $range` (ค) query availability มองว่า hold ที่หมดอายุแล้วคือว่าง
 - **การชุบนัดที่ชำระล่าช้า** (`expired → confirmed`) เป็น UPDATE ที่เข้า constraint อีกครั้ง ถ้ามีคนจองไปแล้วจะได้ `23P01` และ payment ถูกตั้งเป็น `refund_required` โดยไม่ต้องเขียนตรรกะตรวจเอง
 - **"ใครก็ได้"**: แอปเรียงลำดับ staff ที่ว่าง ลอง INSERT ทีละคน เจอ `23P01` ให้ลองคนถัดไป (ใช้ SAVEPOINT หรือ tx ย่อยเพื่อไม่ให้ tx หลัง abort)

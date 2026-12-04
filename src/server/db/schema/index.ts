@@ -9,4 +9,6 @@ export * from './working-hours';
 export * from './staff-breaks';
 export * from './time-off';
 export * from './rate-limits';
+export * from './appointments';
+export * from './appointment-status-events';
 export { MEMBER_ROLES, type MemberRole } from './_columns';

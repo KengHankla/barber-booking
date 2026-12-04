@@ -6,6 +6,8 @@ import {
   memberships,
   safeUserColumns,
   staff,
+  appointments,
+  appointmentStatusEvents,
   tenants,
   users,
 } from '@/server/db/schema';
@@ -44,6 +46,8 @@ const TENANT_TABLES = [
   'working_hours',
   'staff_breaks',
   'time_off',
+  'appointments',
+  'appointment_status_events',
 ];
 
 describe('(a) guard: every table with tenant_id has RLS and a policy', () => {
@@ -164,7 +168,14 @@ describe('(b) context A cannot read, update or delete tenant B data', () => {
 
 describe('(c) no tenant context sees 0 rows (fail closed)', () => {
   it('direct app_rw queries outside withTenant return nothing', async () => {
-    for (const table of [tenants, memberships, invitations, staff]) {
+    for (const table of [
+      tenants,
+      memberships,
+      invitations,
+      staff,
+      appointments,
+      appointmentStatusEvents,
+    ]) {
       const rows = await app.db.select({ n: sql<number>`count(*)::int` }).from(table);
       expect(rows).toEqual([{ n: 0 }]);
     }

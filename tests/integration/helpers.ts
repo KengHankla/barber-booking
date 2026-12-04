@@ -14,7 +14,7 @@ export const connectSystem = (): DatabaseHandle =>
 
 export async function truncateAll(db: Database): Promise<void> {
   await db.execute(
-    sql`TRUNCATE time_off, staff_breaks, working_hours, staff_services, services, staff, invitations, memberships, users, tenants, rate_limits RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE appointment_status_events, appointments, time_off, staff_breaks, working_hours, staff_services, services, staff, invitations, memberships, users, tenants, rate_limits RESTART IDENTITY CASCADE`,
   );
 }
 
