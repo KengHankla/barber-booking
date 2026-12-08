@@ -296,6 +296,17 @@ export const th = {
     },
   },
   publicBooking: {
+    errors: {
+      inputInvalid: 'กรุณาตรวจสอบข้อมูลการจอง',
+      nameRequired: 'กรุณากรอกชื่อ',
+      nameTooLong: 'ชื่อยาวเกินกำหนด',
+      emailInvalid: 'กรุณากรอกอีเมลให้ถูกต้อง',
+      phoneInvalid: 'กรุณากรอกเบอร์โทรให้ถูกต้อง',
+      dateInvalid: 'กรุณาเลือกวันและเวลาให้ถูกต้อง',
+      timezoneInvalid: 'กรุณาเลือกเขตเวลาให้ถูกต้อง',
+      idempotencyInvalid: 'กรุณาส่งคำขอจองใหม่',
+      slotUnavailable: 'เวลานี้ไม่สามารถจองได้ กรุณาเลือกเวลาอื่น',
+    },
     notFound: 'ไม่พบร้านที่คุณค้นหา ตรวจสอบลิงก์อีกครั้ง หรือติดต่อร้าน',
     unavailable: (shop: string) => `ร้าน ${shop} ยังไม่เปิดรับจองออนไลน์ในขณะนี้`,
     services: 'เลือกบริการ',

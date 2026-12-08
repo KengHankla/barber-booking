@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { getPgError, isPgError, PG_ERROR } from './errors';
+import { getPgError, isPgError, mapDatabaseError, PG_ERROR } from './errors';
 
 const pgError = (code: string, constraint_name?: string) =>
   Object.assign(new Error('pg'), { code, constraint_name });
 
 describe('getPgError / isPgError', () => {
+  it('maps SQLSTATE 23P01 to SLOT_TAKEN without leaking constraint details', () => {
+    expect(mapDatabaseError(pgError('23P01', 'appointments_no_overlap'))).toMatchObject({
+      code: 'SLOT_TAKEN',
+    });
+    expect(mapDatabaseError(pgError('23P01', 'other_constraint'))).toMatchObject({
+      code: 'SLOT_TAKEN',
+    });
+  });
   it('reads a direct postgres.js error', () => {
     expect(getPgError(pgError('23P01', 'appointments_no_overlap'))).toEqual({
       code: '23P01',

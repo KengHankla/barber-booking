@@ -70,7 +70,7 @@ export async function getAvailability({
 
   const forDate = async (targetDate: string) =>
     withTenant({ tenantId: tenant.id }, async (tx) => {
-      const data = await loadAvailabilityData(tx, serviceId, targetDate);
+      const data = await loadAvailabilityData(tx, serviceId, targetDate, tenant.timezone, current);
       if (!data || (staffId && !data.staffList.some((s) => s.id === staffId)))
         throw new AppError('NOT_FOUND');
       const eligible = staffId ? data.staffList.filter((s) => s.id === staffId) : data.staffList;

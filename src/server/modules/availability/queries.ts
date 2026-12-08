@@ -1,4 +1,4 @@
-import { and, eq, lte, gte, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, lte, gte, inArray, isNull, or, lt, gt } from 'drizzle-orm';
 import {
   staffBreaks,
   staffServices,
@@ -6,20 +6,35 @@ import {
   timeOff,
   workingHours,
   services,
+  appointments,
 } from '@/server/db/schema';
 import type { TenantTx } from '@/server/db/tenant';
+import { localDayRangeUtc } from '@/lib/time';
 import type { TimeOffRange, WeeklyRange } from './types';
 
-export async function loadAvailabilityData(tx: TenantTx, serviceId: string, date: string) {
+export async function loadAvailabilityData(
+  tx: TenantTx,
+  serviceId: string,
+  date: string,
+  timezone: string,
+  now = new Date(),
+) {
   const [service] = await tx
-    .select({ id: services.id, durationMinutes: services.durationMinutes, active: services.active })
+    .select({
+      id: services.id,
+      name: services.name,
+      durationMinutes: services.durationMinutes,
+      priceMinor: services.priceMinor,
+      depositMinor: services.depositMinor,
+      active: services.active,
+    })
     .from(services)
     .where(and(eq(services.id, serviceId), eq(services.active, true)))
     .limit(1);
   if (!service) return null;
 
   const staffList = await tx
-    .select({ id: staff.id })
+    .select({ id: staff.id, displayName: staff.displayName, sortOrder: staff.sortOrder })
     .from(staff)
     .innerJoin(staffServices, eq(staffServices.staffId, staff.id))
     .where(and(eq(staffServices.serviceId, serviceId), eq(staff.active, true)))
@@ -60,14 +75,38 @@ export async function loadAvailabilityData(tx: TenantTx, serviceId: string, date
       ),
     );
 
-  // M3 T3.1 will load confirmed appointments and unexpired payment holds here.
-  const loadOccupied = () => [] as const;
+  const { start: dayStart, end: dayEnd } = localDayRangeUtc(date, timezone);
+  const occupied = ids.length
+    ? await tx
+        .select({
+          staffId: appointments.staffId,
+          startsAt: appointments.startsAt,
+          endsAt: appointments.endsAt,
+          status: appointments.status,
+          holdExpiresAt: appointments.holdExpiresAt,
+        })
+        .from(appointments)
+        .where(
+          and(
+            inArray(appointments.staffId, ids),
+            lt(appointments.startsAt, dayEnd),
+            gt(appointments.endsAt, dayStart),
+            or(
+              eq(appointments.status, 'confirmed'),
+              and(
+                eq(appointments.status, 'pending_payment'),
+                or(isNull(appointments.holdExpiresAt), gt(appointments.holdExpiresAt, now)),
+              ),
+            ),
+          ),
+        )
+    : [];
   return {
     service,
     staffList,
     hours: hours as WeeklyRange[],
     breaks: breaks as WeeklyRange[],
     timeOff: daysOff as TimeOffRange[],
-    occupied: loadOccupied(),
+    occupied,
   };
 }

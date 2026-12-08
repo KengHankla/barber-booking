@@ -1,3 +1,5 @@
+import { AppError } from '@/lib/errors';
+
 /**
  * Single place that maps PostgreSQL errors (ADR-0001). Drizzle wraps driver errors
  * (`DrizzleQueryError`) so the original postgres.js error is found by walking `cause`.
@@ -47,4 +49,10 @@ export function isPgError(error: unknown, code: PgErrorCode, constraint?: string
   const info = getPgError(error);
   if (!info || info.code !== code) return false;
   return constraint === undefined || info.constraint === constraint;
+}
+
+/** Map the appointment overlap invariant at one boundary; never expose driver details. */
+export function mapDatabaseError(error: unknown): Error | undefined {
+  if (isPgError(error, PG_ERROR.EXCLUSION_VIOLATION)) return new AppError('SLOT_TAKEN');
+  return undefined;
 }
