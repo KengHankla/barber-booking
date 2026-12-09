@@ -51,12 +51,12 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-008 | T3.1 schema นัดหมาย + exclusion constraint (migration 0005) | เสร็จ |
 | DEV-008-fix1 | คืน predicate กัน slot เป็น pending_payment+confirmed, test DB เทียบ engine | เสร็จ |
 | DEV-009 | T3.2 state machine + T3.3 bookAppointment + ต่อ availability | เสร็จ |
-| QA-003 | ทดสอบ harness การจองพร้อมกัน 50 รอบ | หยุดกลางทาง (โควตา Codex หมด) → DEV-009-fix1 |
-| DEV-009-fix1 | deadlock 40P01 หลุด + CONFLICT แทน SLOT_TAKEN + ซ่อม harness QA-003 | รอ GPT (โควตาคืน 26 ธ.ค.) |
-| DEV-010 | T3.4 public POST API จองนัด | รอ QA-003 |
+| QA-003 | ทดสอบ harness การจองพร้อมกัน 50 รอบ | เสร็จ (ผ่านใน DEV-009-fix1) |
+| DEV-009-fix1 | deadlock 40P01 หลุด + CONFLICT แทน SLOT_TAKEN + ซ่อม harness QA-003 | เสร็จ |
+| DEV-010 | T3.4 public POST API จองนัด | รอ GPT |
 | DEV-011 | T3.5 ฟอร์มจอง + หน้ายืนยัน (ไม่ใช้ antd) | รอ DEV-010 |
-| DEV-012 | T3.7 เตือนนัดชนวันหยุด + กันเปลี่ยน timezone | รอ QA-003 |
-| DEV-013 | T3.8 เอกสาร booking-concurrency.md (อังกฤษ) | รอ QA-003 |
+| DEV-012 | T3.7 เตือนนัดชนวันหยุด + กันเปลี่ยน timezone | รอ GPT |
+| DEV-013 | T3.8 เอกสาร booking-concurrency.md (อังกฤษ) | รอ GPT |
 | QA-004 | ทดสอบยอมรับ M3 แบบ e2e | รอ DEV-011, DEV-012, DEV-013 |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้

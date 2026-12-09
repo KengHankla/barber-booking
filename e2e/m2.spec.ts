@@ -10,6 +10,8 @@ const thai = {
     '\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e44\u0e21\u0e48\u0e21\u0e35\u0e40\u0e27\u0e25\u0e32\u0e27\u0e48\u0e32\u0e07',
   seeDate: '\u0e14\u0e39\u0e27\u0e31\u0e19\u0e19\u0e31\u0e49\u0e19',
   wednesday: '\u0e1e\u0e38\u0e18',
+  thursday: '\u0e1e\u0e24\u0e2b\u0e31\u0e2a\u0e1a\u0e14\u0e35',
+  thursdayShort: '\u0e1e\u0e24\u0e2b\u0e31\u0e2a',
   saved:
     '\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e40\u0e27\u0e25\u0e32\u0e17\u0e33\u0e01\u0e32\u0e23\u0e41\u0e25\u0e49\u0e27',
 };
@@ -142,27 +144,47 @@ test('Staff receives HTTP 403 on services page', async ({ page }) => {
 });
 
 test('Owner schedule changes are reflected in public availability', async ({ page }) => {
+  await chooseBooking(page, 'suaijai', 0);
+  const dateButtons = page.getByRole('region', { name: thai.dateRegion }).getByRole('button');
+  const dates = await dateButtons.allTextContents();
+  // The seed closes the entire shop seven days from today. Use a future weekday before then.
+  const wednesdayOffset = dates.findIndex(
+    (label, index) => index > 0 && index < 7 && label.startsWith(thai.wednesday),
+  );
+  const isWednesday = wednesdayOffset !== -1;
+  const offset = isWednesday
+    ? wednesdayOffset
+    : dates.findIndex(
+        (label, index) => index > 0 && index < 7 && label.startsWith(thai.thursdayShort),
+      );
+  expect(offset).toBeGreaterThan(0);
+  const weekday = isWednesday ? thai.wednesday : thai.thursday;
+  const originalStart = isWednesday ? '10:00' : '09:00';
+  const updatedFirstSlot = isWednesday ? '10:30' : '09:30';
+  await selectDate(page, offset);
+  await expect(timeSlots(page).first()).toHaveText(originalStart);
+
   await login(page, owner);
   await page.goto('/app/suaijai/hours');
   await expect(page).toHaveURL(/\/schedule/);
-  const wednesday = page
+  const scheduleDay = page
     .locator('li')
-    .filter({ has: page.getByRole('heading', { name: thai.wednesday }) });
-  await wednesday.getByRole('combobox').first().click();
-  await page.getByText('10:15', { exact: true }).last().click();
+    .filter({ has: page.getByRole('heading', { name: weekday, exact: true }) });
+  const startTime = scheduleDay.getByRole('combobox').first();
+  await startTime.click();
+  await startTime.press('ArrowDown');
+  await startTime.press('Enter');
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByRole('status')).toContainText(thai.saved);
 
   await chooseBooking(page, 'suaijai', 0);
-  const daysUntilWednesday = (3 - new Date().getDay() + 7) % 7 || 7;
-  await selectDate(page, daysUntilWednesday);
-  const labels = await timeSlots(page).allTextContents();
-  expect(labels).not.toContain('09:00');
-  expect(labels).toContain('10:30');
+  await selectDate(page, offset);
+  await expect(timeSlots(page).first()).toHaveText(updatedFirstSlot);
 
   await page.goto('/app/suaijai/hours');
-  await wednesday.getByRole('combobox').first().click();
-  await page.getByText('10:00', { exact: true }).last().click();
+  await startTime.click();
+  await startTime.press('ArrowUp');
+  await startTime.press('Enter');
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByRole('status')).toContainText(thai.saved);
 });

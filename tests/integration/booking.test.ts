@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseLinkToken, verifyLink } from '@/lib/links';
 import {
   appointments,
@@ -13,6 +13,7 @@ import {
   workingHours,
 } from '@/server/db/schema';
 import { getAvailability } from '@/server/modules/availability/service';
+import * as availabilityQueries from '@/server/modules/availability/queries';
 import { bookAppointment } from '@/server/modules/appointments/book';
 import { connectApp, connectSystem, seedTenant, truncateAll } from './helpers';
 
@@ -117,7 +118,7 @@ describe('bookAppointment (PostgreSQL)', () => {
     const payload = input(fixture.staffIds[0]!, 'same-idempotency-key');
     const first = await bookAppointment(fixture.tenantId, payload, { now: NOW });
     const second = await bookAppointment(fixture.tenantId, payload, { now: NOW });
-    expect(second.referenceCode).toBe(first.referenceCode);
+    expect(second).toEqual(first);
     expect(
       await system.db
         .select()
@@ -144,6 +145,40 @@ describe('bookAppointment (PostgreSQL)', () => {
       now: NOW,
     });
     expect(after.slots.some((slot) => slot.startsAt.getTime() === START.getTime())).toBe(true);
+  });
+
+  it('reports a committed booking as SLOT_TAKEN for another key', async () => {
+    const staffId = fixture.staffIds[0]!;
+    await bookAppointment(fixture.tenantId, input(staffId), { now: NOW });
+    await expect(
+      bookAppointment(fixture.tenantId, input(staffId), { now: NOW }),
+    ).rejects.toMatchObject({ code: 'SLOT_TAKEN' });
+  });
+
+  it('returns the original booking when it commits between the key lookup and availability', async () => {
+    const payload = input(fixture.staffIds[0]!);
+    const reachedAvailability = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const load = availabilityQueries.loadAvailabilityData;
+    const hook = vi
+      .spyOn(availabilityQueries, 'loadAvailabilityData')
+      .mockImplementationOnce(async (...args) => {
+        reachedAvailability.resolve();
+        await resume.promise;
+        return load(...args);
+      });
+
+    const replay = bookAppointment(fixture.tenantId, payload, { now: NOW });
+    try {
+      await Promise.race([reachedAvailability.promise, replay]);
+      const original = await bookAppointment(fixture.tenantId, payload, { now: NOW });
+      resume.resolve();
+      await expect(replay).resolves.toEqual(original);
+    } finally {
+      resume.resolve();
+      await Promise.allSettled([replay]);
+      hook.mockRestore();
+    }
   });
 
   it('chooses the least-booked eligible provider, breaking ties by sort_order, including providers without login', async () => {
@@ -173,28 +208,28 @@ describe('bookAppointment (PostgreSQL)', () => {
     const staffId = fixture.staffIds[0]!;
     await expect(
       bookAppointment(fixture.tenantId, input(staffId), { now: new Date('2026-12-07T04:00:00Z') }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
     await expect(
       bookAppointment(
         fixture.tenantId,
         { ...input(staffId), startsAt: '2026-12-07T03:00:00Z' },
         { now: new Date('2026-12-07T01:30:00Z') },
       ),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
     await expect(
       bookAppointment(
         fixture.tenantId,
         { ...input(staffId), startsAt: '2027-02-08T03:00:00Z' },
         { now: NOW },
       ),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
     await expect(
       bookAppointment(
         fixture.tenantId,
         { ...input(staffId), startsAt: '2026-12-07T11:00:00Z' },
         { now: NOW },
       ),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
     await system.db.insert(staffBreaks).values({
       tenantId: fixture.tenantId,
       staffId,
@@ -204,7 +239,7 @@ describe('bookAppointment (PostgreSQL)', () => {
     });
     await expect(
       bookAppointment(fixture.tenantId, input(staffId), { now: NOW }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
   });
 
   it('rejects a shop holiday and a provider who is not assigned to the service', async () => {
@@ -216,7 +251,7 @@ describe('bookAppointment (PostgreSQL)', () => {
     });
     await expect(
       bookAppointment(fixture.tenantId, input(fixture.staffIds[0]!), { now: NOW }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', fields: { startsAt: expect.any(String) } });
     const [unassigned] = await system.db
       .insert(staff)
       .values({ tenantId: fixture.tenantId, displayName: 'Unassigned barber' })

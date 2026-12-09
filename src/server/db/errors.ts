@@ -10,6 +10,8 @@ export const PG_ERROR = {
   FOREIGN_KEY_VIOLATION: '23503',
   CHECK_VIOLATION: '23514',
   EXCLUSION_VIOLATION: '23P01',
+  /** One side of two transactions waiting on each other (rows they just inserted). */
+  DEADLOCK_DETECTED: '40P01',
   INSUFFICIENT_PRIVILEGE: '42501',
 } as const;
 

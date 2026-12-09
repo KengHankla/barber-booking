@@ -6,6 +6,24 @@
 - ต่อจาก harness ของ QA-003 ที่ยังไม่ commit (`tests/helpers/parallel.ts`, `tests/integration/concurrency/booking.test.ts`) อย่าย้อนงานนั้น
 - อ่านก่อน: `AGENTS.md`, `docs/handoff/tasks/QA-003.md`, `docs/adr/0002-prevent-double-booking.md`, `src/server/modules/appointments/book.ts`, `src/server/db/errors.ts`
 
+## สถานะล่าสุด (2026-12-09): Claude ลงมือแก้ไปส่วนหนึ่งแล้ว ยังไม่ผ่านการตรวจ
+
+ระหว่างที่ Codex ใช้ไม่ได้ Claude แก้ใน working tree (ยังไม่ commit) ตามรายการนี้ งานของใบนี้คือ **ตรวจ ทดสอบ และทำให้เสร็จ** ไม่ใช่เริ่มใหม่ อย่าย้อนสิ่งที่ทำไว้โดยไม่มีเหตุผลที่รายงานได้:
+
+- `docker-compose.yml`: เพิ่ม `command: ['postgres', '-c', 'deadlock_timeout=100ms']` (ฐานข้อมูลถูก recreate แล้วด้วยค่านี้ `show deadlock_timeout` ได้ 100ms)
+- `src/server/db/errors.ts`: เพิ่ม `PG_ERROR.DEADLOCK_DETECTED = '40P01'`
+- `src/server/modules/appointments/errors.ts`: ลบ `unavailable()` (CONFLICT) เพิ่ม `outsideRules()` = `VALIDATION` (422) พร้อม field `startsAt`
+- `src/server/modules/appointments/book.ts`: (ก) pre-check แยกสองขั้น: ผิดกฎเวลา (ตรวจโดยไม่นับนัดอื่น) = 422, ผ่านกฎแต่ถูกนัดอื่นกินแล้ว = `SLOT_TAKEN` (ข) ใน loop ของช่าง: `40P01` retry ช่างเดิมสูงสุด 3 ครั้ง (`MAX_DEADLOCK_RETRIES`) แล้วนับเป็น slot taken ของช่างคนนั้น; reference code ชนเกิน 4 ครั้งโยน error จริง (ไม่กลายเป็น SLOT_TAKEN) (ค) **บั๊กที่สามที่ Claude เจอระหว่างซ่อม harness:** คำขอซ้ำที่มี idempotency key เดียวกันซึ่งมาถึงขณะคำขอแรกยังไม่ commit แพ้ INSERT ด้วย `23P01`/`40P01` (exclusion constraint ถูกตรวจก่อน unique index ของ key) จึงได้ `SLOT_TAKEN` ทั้งที่เป็นนัดของตัวเอง แก้โดยเมื่อ INSERT แพ้ด้วย 23505-key/23P01/40P01 ให้ค้นด้วย key อีกครั้งก่อน ถ้าเจอคืนนัดเดิม
+- `tests/integration/concurrency/booking.test.ts` เขียนใหม่ตามส่วน B (หนึ่ง `it` ต่อ scenario, ลบ status events ก่อนลบนัด, บันทึก SQLSTATE ของ error ที่ไม่ใช่ SLOT_TAKEN, assertion แรกคือรายการ problem พร้อม seed, นับ deadlock จาก `pg_stat_database`, `CONCURRENCY_ROUNDS` ปรับจำนวนรอบ default 25) และแก้ scenario "ซ้อนบางส่วน" ให้ใช้บริการ 60 นาทีที่เริ่มบน grid 30 นาที (ของเดิมใช้ +15/+45 นาทีซึ่งอยู่นอก grid จึงถูกปฏิเสธเป็น 422 ถูกต้องแล้ว ไม่ใช่บั๊กของแอป) และ scenario "ยกเลิกชนกับจองใหม่" ยอมรับ 0 หรือ 1 ผู้ชนะ (0 เป็นผลที่ถูกต้องเมื่อทุกคำขออ่านนัดเก่าก่อน cancel commit)
+
+ผลที่ Claude วัดได้ก่อนหยุด (รอบเดียว 25 รอบ/scenario, ก่อนแก้ข้อ ค และ scenario ซ้อนบางส่วน): ผ่าน 5 จาก 7, deadlock ที่ PostgreSQL ตรวจพบ 2,107 ครั้ง, ใช้เวลา 222 วินาที ซึ่งเกินเป้า ~2 นาที
+
+**สิ่งที่ยังต้องทำ (งานของ Codex):**
+1. อ่านการเปลี่ยนแปลงข้างบนทั้งหมด ตรวจว่าถูกต้องตาม ADR-0002 (ห้ามมี lock ระดับแอป) และไม่มีช่องโหว่ (เช่น การ retry ทำให้ "ใครก็ได้" วนไม่รู้จบหรือให้ผลผิด) รายงานข้อกังวลถ้ามี
+2. รัน `pnpm test:integration` ทั้งชุดให้ผ่าน ปรับ `CONCURRENCY_ROUNDS` (ไม่ต่ำกว่า 20) ให้ไฟล์ concurrency จบใน ~2 นาที โดยไม่ลดจำนวนคำขอพร้อมกันต่อรอบ ถ้า 2,107 deadlock ต่อไฟล์ยังช้า วิเคราะห์ว่ามาจากการเรียงลำดับคำขอที่ซ้ำช่าง/ช่วงเดียวกัน และเสนอทางลดโดยไม่ผิด ADR (เช่น ลำดับลองช่างที่ต่างกันต่อคำขอ ห้ามเพิ่ม lock)
+3. เพิ่ม test ใน `tests/integration/booking.test.ts` ที่พิสูจน์สามข้อที่แก้ใน `book.ts` แบบไม่ต้องพึ่งการแข่งขัน: ผิดกฎเวลา = `VALIDATION` field `startsAt`; slot ที่ commit แล้ว = `SLOT_TAKEN`; ส่ง key เดิมซ้ำหลัง commit คืนนัดเดิม
+4. รันตามเกณฑ์ "เสร็จเมื่อ" ท้ายใบ (20 ครั้งติดกัน ฯลฯ)
+
 ## สิ่งที่ Claude ตรวจพบเอง (QA-003 ของ Codex จบไม่ได้เพราะโควตาหมด ไม่มีรายงาน)
 
 ### บั๊กของ harness (ทำให้ test ไม่ได้ทดสอบอะไรเลย)

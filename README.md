@@ -28,6 +28,7 @@ payments follow in M2-M5 (see `docs/tasks.md`).
 cp .env.example .env
 
 # 2. Start PostgreSQL 16 and Mailpit
+# Existing setups: rerun this once to apply deadlock_timeout=100ms for local concurrency tests.
 docker compose up -d
 
 # 3. Install dependencies

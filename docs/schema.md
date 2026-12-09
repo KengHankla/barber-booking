@@ -399,6 +399,11 @@ ALTER TABLE appointments ADD CONSTRAINT appointments_no_overlap
 3. ถ้าอีก transaction หนึ่งกำลัง insert แถวที่ชนกันและยังไม่ commit ตัวหลังจะ **รอ** จนอีกฝ่าย commit (แล้ว fail) หรือ rollback (แล้วสำเร็จ) จึงได้ผล "สำเร็จ 1 เสมอ" โดยไม่ต้องมี lock ในแอป
 4. แอปจับ `23P01` (ตรวจ `constraint = 'appointments_no_overlap'`) แล้วแปลเป็น `SLOT_TAKEN`
 
+INSERT ที่ช่วงเวลาทับกันอาจเจอ `40P01` เมื่อแต่ละ transaction รอ index entry ของอีกฝ่าย
+การจองออนไลน์ใช้ `ON CONFLICT ON CONSTRAINT appointments_no_overlap DO NOTHING` ให้ PostgreSQL จัดการการแข่งขันบน constraint นี้
+การจองออนไลน์ rollback ถึง savepoint แล้วลองช่างคนเดิมอีกไม่เกิน 3 ครั้ง
+หากยังชน deadlock จะถือว่า slot ของช่างคนนั้นถูกจองแล้ว และคำขอแบบ “ใครก็ได้” จะลองช่างคนถัดไป
+
 ### รายละเอียดที่ต้องรู้
 
 - **`'[)'` half-open**: 10:00-11:00 กับ 11:00-12:00 ติดกันได้ ไม่ถือว่าชน

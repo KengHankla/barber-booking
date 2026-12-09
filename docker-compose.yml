@@ -4,6 +4,10 @@ services:
   postgres:
     image: postgres:16
     restart: unless-stopped
+    # Concurrent overlapping INSERTs under the exclusion constraint can deadlock (one side is
+    # aborted with 40P01 and bookAppointment retries). The default 1 s wait before PostgreSQL
+    # notices makes the concurrency tests crawl, so local/dev/test uses 100 ms.
+    command: ['postgres', '-c', 'deadlock_timeout=100ms']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
