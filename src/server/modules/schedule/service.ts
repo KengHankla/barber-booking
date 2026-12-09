@@ -26,6 +26,7 @@ export {
   type TimeOffList,
 } from './time-off';
 export type { DaySchedule, TimeRange } from './validation';
+export type { TimeOffConflict } from './conflicts';
 export type { StaffOption } from './queries';
 
 export interface StaffSchedule {

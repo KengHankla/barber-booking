@@ -3,17 +3,19 @@ import { th } from '@/i18n/th';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import type { LocalDate } from '@/lib/time';
+import { systemClock, type Clock } from '@/server/adapters/clock';
 import { isPgError, PG_ERROR } from '@/server/db/errors';
-import { staff, timeOff } from '@/server/db/schema';
+import { staff, tenants, timeOff } from '@/server/db/schema';
 import { withTenant } from '@/server/db/tenant';
 import type { TenantContext } from '@/server/modules/_shared/context';
 import { parseInput } from '@/server/modules/_shared/parse';
+import { findTimeOffConflicts, type TimeOffConflict } from './conflicts';
 import { createTimeOffSchema, deleteTimeOffSchema } from './schema';
 import { selectStaffOptions, type StaffOption } from './queries';
 
 /**
  * Days off (US-08, T2.5): whole shop (`staff_id` NULL) or one provider, shop-local dates,
- * inclusive. Warning about appointments that clash comes with T3.7 (conflicts.ts).
+ * inclusive. Creating time off returns any active appointments that overlap it.
  */
 
 export interface TimeOffEntry {
@@ -54,11 +56,23 @@ export async function listTimeOff(
   });
 }
 
-export async function createTimeOff(ctx: TenantContext, raw: unknown): Promise<{ id: string }> {
+export async function createTimeOff(
+  ctx: TenantContext,
+  raw: unknown,
+  { clock = systemClock }: { clock?: Clock } = {},
+): Promise<{ id: string; timezone: string; conflicts: TimeOffConflict[] }> {
   const input = parseInput(createTimeOffSchema, raw);
   try {
-    const [row] = await withTenant(ctx, (tx) =>
-      tx
+    const saved = await withTenant(ctx, async (tx) => {
+      // Serialize with bookings and timezone changes so both use the same schedule and zone.
+      const [tenant] = await tx
+        .select({ timezone: tenants.timezone })
+        .from(tenants)
+        .where(eq(tenants.id, ctx.tenantId))
+        .for('update');
+      if (!tenant) throw new AppError('NOT_FOUND');
+
+      const [row] = await tx
         .insert(timeOff)
         .values({
           tenantId: ctx.tenantId,
@@ -67,10 +81,12 @@ export async function createTimeOff(ctx: TenantContext, raw: unknown): Promise<{
           endDate: input.endDate,
           reason: input.reason ? input.reason : null,
         })
-        .returning({ id: timeOff.id }),
-    );
-    logger.info({ tenantId: ctx.tenantId, timeOffId: row!.id, event: 'schedule.timeOff.created' });
-    return { id: row!.id };
+        .returning({ id: timeOff.id });
+      const conflicts = await findTimeOffConflicts(tx, input, tenant.timezone, clock.now());
+      return { id: row!.id, timezone: tenant.timezone, conflicts };
+    });
+    logger.info({ tenantId: ctx.tenantId, timeOffId: saved.id, event: 'schedule.timeOff.created' });
+    return saved;
   } catch (error) {
     // Composite FK (tenant_id, staff_id): a provider of another shop (or none) is refused.
     if (isPgError(error, PG_ERROR.FOREIGN_KEY_VIOLATION, 'time_off_staff_fk')) {

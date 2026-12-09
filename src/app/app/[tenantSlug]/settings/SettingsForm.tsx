@@ -131,7 +131,9 @@ export function SettingsForm(props: {
                   utcOffsetLabel(now, timezone),
                 )}
               </span>
-              <span>{props.timezoneLocked ? t.timezoneLocked : t.timezoneSearchHelp}</span>
+              <span>
+                {props.timezoneLocked ? t.errors.timezoneHasUpcoming : t.timezoneSearchHelp}
+              </span>
               {zoneChanged && <span className={styles.warning}>{t.timezoneWarning}</span>}
             </span>
           }

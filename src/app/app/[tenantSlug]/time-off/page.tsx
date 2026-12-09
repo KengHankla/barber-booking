@@ -7,7 +7,7 @@ import { TimeOffPanel } from './TimeOffPanel';
 
 export const metadata: Metadata = { title: `${th.timeOff.title} - Barber Booking` };
 
-/** S4 days off (US-08 except the clash warning, which is T3.7): whole shop or one provider. */
+/** S4 days off (US-08): whole shop or one provider. */
 export default async function TimeOffPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
   // Staff -> HTTP 403 (app/forbidden.tsx) before anything renders; other shops -> 404.

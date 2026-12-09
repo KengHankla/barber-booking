@@ -86,7 +86,9 @@ export async function bookAppointment(
         .select({ timezone: tenants.timezone, currency: tenants.currency })
         .from(tenants)
         .where(eq(tenants.id, tenantId))
-        .limit(1);
+        .limit(1)
+        // Coordinate with timezone and time-off changes while allowing concurrent bookings.
+        .for('share');
       if (!tenant) throw bookingErrors.notFound();
       const date = localDateOf(startsAt, tenant.timezone);
       const data = await loadAvailabilityData(tx, input.serviceId, date, tenant.timezone, current);

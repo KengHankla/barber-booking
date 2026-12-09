@@ -257,6 +257,11 @@ export const th = {
     },
   },
   timeOff: {
+    conflictsTitle: 'วันหยุดที่บันทึกทับกับนัดหมาย',
+    conflictsHelp: 'เวลาแสดงตามเขตเวลาของร้าน ระบบไม่ยกเลิกนัดเหล่านี้โดยอัตโนมัติ',
+    conflictRange: (start: string, end: string) => `เริ่ม ${start} ถึง ${end}`,
+    conflictDetails: (service: string, staff: string, customer: string, reference: string) =>
+      `บริการ ${service} · ช่าง ${staff} · ลูกค้า ${customer} · รหัสอ้างอิง ${reference}`,
     title: 'วันหยุด',
     intro: 'วันหยุดเป็นวันที่ตามเขตเวลาของร้าน ช่วงวันที่รวมวันแรกและวันสุดท้าย',
     addHeading: 'เพิ่มวันหยุด',

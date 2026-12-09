@@ -3,9 +3,10 @@ import { th } from '@/i18n/th';
 import { AppError, fromZodError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { systemClock, type Clock } from '@/server/adapters/clock';
-import { tenants } from '@/server/db/schema';
+import { appointments, tenants } from '@/server/db/schema';
 import { withTenant, type TenantTx } from '@/server/db/tenant';
 import type { TenantContext } from '@/server/modules/_shared/context';
+import { occupiesUpcomingSlot } from '@/server/modules/appointments/occupancy';
 import { shopSettingsSchema } from './schema';
 
 /**
@@ -15,17 +16,20 @@ import { shopSettingsSchema } from './schema';
  */
 
 /**
- * "Does the shop have appointments that have not started yet at `now`?" (ADR-0004: changing
+ * "Does the shop have appointments that still occupy a slot at `now`?" (ADR-0004: changing
  * the zone re-interprets working hours, so it is blocked while bookings exist).
- * Runs inside the settings transaction, after the tenant row is locked.
+ * Runs inside the settings transaction, after the tenant row is locked for writes.
  */
 export type UpcomingAppointmentsCheck = (tx: TenantTx, now: Date) => Promise<boolean>;
 
-/**
- * No appointments table before M3, so nothing can block yet.
- * TODO(T3.1): query appointments with status in (pending_payment, confirmed) and starts_at > now.
- */
-export const noUpcomingAppointments: UpcomingAppointmentsCheck = async () => false;
+const checkUpcomingAppointments: UpcomingAppointmentsCheck = async (tx, now) => {
+  const [row] = await tx
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(occupiesUpcomingSlot(now))
+    .limit(1);
+  return row !== undefined;
+};
 
 export interface ShopSettingsDeps {
   clock?: Clock;
@@ -44,7 +48,10 @@ const settingsColumns = { name: tenants.name, slug: tenants.slug, timezone: tena
 
 export async function getShopSettings(
   ctx: TenantContext,
-  { clock = systemClock, hasUpcomingAppointments = noUpcomingAppointments }: ShopSettingsDeps = {},
+  {
+    clock = systemClock,
+    hasUpcomingAppointments = checkUpcomingAppointments,
+  }: ShopSettingsDeps = {},
 ): Promise<ShopSettings> {
   return withTenant(ctx, async (tx) => {
     const [row] = await tx
@@ -65,14 +72,17 @@ export async function getShopSettings(
 export async function updateShopSettings(
   ctx: TenantContext,
   raw: unknown,
-  { clock = systemClock, hasUpcomingAppointments = noUpcomingAppointments }: ShopSettingsDeps = {},
+  {
+    clock = systemClock,
+    hasUpcomingAppointments = checkUpcomingAppointments,
+  }: ShopSettingsDeps = {},
 ): Promise<ShopSettings> {
   const parsed = shopSettingsSchema.safeParse(raw);
   if (!parsed.success) throw fromZodError(parsed.error);
   const input = parsed.data;
 
   const saved = await withTenant(ctx, async (tx) => {
-    // Lock: a concurrent booking check (T3.1+) and this change must not interleave.
+    // Serialize with booking transactions before checking for appointments.
     const [current] = await tx
       .select({ timezone: tenants.timezone })
       .from(tenants)

@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { App, Button, Input, Radio, Select } from 'antd';
+import { Alert, App, Button, Input, Radio, Select } from 'antd';
 import { NoticeArea, useActionRunner } from '@/components/admin/action-runner';
 import { LocalDatePicker } from '@/components/admin/date/LocalDatePicker';
 import { th } from '@/i18n/th';
-import { formatLocalDate, type LocalDate } from '@/lib/time';
+import { formatInZone, formatLocalDate, type LocalDate } from '@/lib/time';
 import { TIME_OFF_REASON_MAX_LENGTH } from '@/server/modules/schedule/schema';
-import type { StaffOption, TimeOffEntry } from '@/server/modules/schedule/service';
+import type { StaffOption, TimeOffConflict, TimeOffEntry } from '@/server/modules/schedule/service';
 import styles from '@/app/app/manage.module.css';
 import { createTimeOffAction, deleteTimeOffAction } from './actions';
 
@@ -31,6 +31,11 @@ export function TimeOffPanel(props: {
   const [staffId, setStaffId] = useState(props.staff[0]?.id ?? '');
   const [reason, setReason] = useState('');
   const [fields, setFields] = useState<Fields>({});
+  const [warning, setWarning] = useState<{
+    id: string;
+    timezone: string;
+    conflicts: TimeOffConflict[];
+  } | null>(null);
 
   const onAdd = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,7 +48,8 @@ export function TimeOffPanel(props: {
           endDate,
           reason,
         }),
-      () => {
+      (saved) => {
+        setWarning(saved.conflicts.length > 0 ? saved : null);
         setReason('');
         setNotice({ kind: 'success', text: t.added });
       },
@@ -68,7 +74,10 @@ export function TimeOffPanel(props: {
       onOk: () =>
         run(
           () => deleteTimeOffAction(props.slug, { timeOffId: entry.id }),
-          () => setNotice({ kind: 'success', text: t.removed }),
+          () => {
+            setWarning((current) => (current?.id === entry.id ? null : current));
+            setNotice({ kind: 'success', text: t.removed });
+          },
         ),
     });
   };
@@ -84,6 +93,35 @@ export function TimeOffPanel(props: {
       </div>
 
       <NoticeArea notice={notice} />
+      {warning && (
+        <Alert
+          type="warning"
+          showIcon
+          title={t.conflictsTitle}
+          description={
+            <>
+              <p>{t.conflictsHelp}</p>
+              <ul>
+                {warning.conflicts.map((item) => (
+                  <li key={item.referenceCode}>
+                    {t.conflictRange(
+                      formatInZone(item.startsAt, warning.timezone),
+                      formatInZone(item.endsAt, warning.timezone),
+                    )}
+                    <br />
+                    {t.conflictDetails(
+                      item.serviceName,
+                      item.staffName,
+                      item.customerName,
+                      item.referenceCode,
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          }
+        />
+      )}
 
       <section aria-labelledby="time-off-list-heading" className={styles.section}>
         <h2 id="time-off-list-heading" className={styles.heading}>
