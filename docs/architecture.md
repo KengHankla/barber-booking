@@ -101,7 +101,7 @@ Adapters (email, payment, clock)                    ← interface + implementati
 | Method + Path | ใคร | หมายเหตุ |
 |---|---|---|
 | `GET /api/public/{slug}/availability?serviceId&staffId?&date` | สาธารณะ | 200: `{ tenantTimezone, date, slots: [{ startsAt, endsAt, staffId? }], nextAvailableDate }` (`startsAt`/`endsAt` เป็น ISO UTC; ส่ง `staffId` เฉพาะเมื่อระบุช่าง), rate limit 60 ครั้ง/นาที/IP; 400 query ไม่ถูกต้อง, 404 ร้าน/บริการ/ช่างไม่พบ, 429 พร้อม `Retry-After`; `Cache-Control: no-store` |
-| `POST /api/public/{slug}/appointments` | สาธารณะ | body: serviceId, staffId\|"any", startsAt(UTC), ข้อมูลลูกค้า, `idempotencyKey`; 201 / 409 `SLOT_TAKEN` / 422 / 429 |
+| `POST /api/public/{slug}/appointments` | สาธารณะ | JSON สูงสุด 16 KiB มี `customerName`, `customerEmail`, `customerPhone?` (รูปแบบสากล), `serviceId`, `staffId` (ID หรือ `any`), `startsAt` (ISO 8601 พร้อม offset), `customerTimezone`, `idempotencyKey`; 201: `{ referenceCode, startsAt, endsAt, tenantTimezone, serviceName, staffName, manageLink }` โดยเวลาเป็น ISO UTC และ key ซ้ำในร้านเดิมคืนนัดเดิม; 400 JSON/input ผิด, 404 ร้าน/บริการ/ช่างไม่พบ, 409 `SLOT_TAKEN`, 422 ผิดกฎเวลา, 429 พร้อม `Retry-After` (10 ครั้ง/นาที/IP+slug), 500 ข้อผิดพลาดภายใน; `Cache-Control: no-store` |
 | `GET/POST /b/{token}` (page + action) | ลูกค้า | ดู/ยกเลิกนัดด้วย signed link |
 | `POST /api/webhooks/payments/{provider}` | provider | ตรวจ signature, idempotent ด้วย `payment_events` |
 | `GET/POST /api/cron/tick` | scheduler | ต้องมี header `Authorization: Bearer {CRON_SECRET}` (ไม่รับ secret ใน query string); รับทั้ง GET (รูปแบบของ Vercel Cron) และ POST (scheduler ภายนอก); เรียก `tick()` เดียวกับ worker; ADR-0005 |

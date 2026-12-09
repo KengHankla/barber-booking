@@ -44,6 +44,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'src/app/api/auth/[...nextauth]/route.ts': 'Auth.js login/logout/session (US-02)',
   'src/app/api/public/[slug]/availability/route.ts':
     'Public availability (tenant-scoped service and staff lookup)',
+  'src/app/api/public/[slug]/appointments/route.ts':
+    'Public booking (cross-tenant service and staff covered in booking.test.ts)',
 };
 
 /**

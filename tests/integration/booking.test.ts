@@ -1,5 +1,5 @@
-import { sql } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseLinkToken, verifyLink } from '@/lib/links';
 import {
   appointments,
@@ -15,7 +15,17 @@ import {
 import { getAvailability } from '@/server/modules/availability/service';
 import * as availabilityQueries from '@/server/modules/availability/queries';
 import { bookAppointment } from '@/server/modules/appointments/book';
+import { POST } from '@/app/api/public/[slug]/appointments/route';
+import { systemClock } from '@/server/adapters/clock';
+import * as tenantDb from '@/server/db/tenant';
+import * as tenantLookup from '@/server/modules/tenants/lookup';
+import { logger } from '@/lib/logger';
+import { th } from '@/i18n/th';
 import { connectApp, connectSystem, seedTenant, truncateAll } from './helpers';
+
+vi.mock('@/server/auth/client-ip', () => ({
+  clientIp: (headers: Headers) => headers.get('x-forwarded-for') ?? 'unknown',
+}));
 
 const system = connectSystem();
 const app = connectApp();
@@ -76,6 +86,240 @@ beforeEach(async () => {
   };
 });
 afterAll(async () => Promise.all([system.close(), app.close()]));
+afterEach(() => vi.restoreAllMocks());
+
+describe('POST public appointments', () => {
+  const post = (body: string, slug = fixture.slug, ip = '198.51.100.10') =>
+    POST(
+      new Request('http://localhost/api/public/appointments', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+        body,
+      }),
+      { params: Promise.resolve({ slug }) },
+    );
+  const payload = () => input(fixture.staffIds[0]!);
+
+  it('returns the persisted public snapshot, strips server-owned fields and replays concurrent requests', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    const submitted = JSON.stringify({
+      ...payload(),
+      customerPhone: '+66812345678',
+      status: 'cancelled',
+      source: 'manual',
+      tenantId: crypto.randomUUID(),
+      hold: true,
+      note: 'ignored',
+    });
+    const responses = await Promise.all([post(submitted), post(submitted)]);
+    for (const response of responses) {
+      expect(response.status).toBe(201);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+    const [first, replay] = await Promise.all(responses.map((response) => response.json()));
+    const rows = await system.db.select().from(appointments);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      tenantId: fixture.tenantId,
+      source: 'online',
+      status: 'confirmed',
+      holdExpiresAt: null,
+      serviceName: 'Haircut',
+      durationMinutes: 30,
+      priceMinor: 12500,
+      customerPhone: '+66812345678',
+    });
+    expect(first).toEqual({
+      referenceCode: rows[0]!.referenceCode,
+      startsAt: START.toISOString(),
+      endsAt: '2026-12-07T03:30:00.000Z',
+      tenantTimezone: 'Asia/Bangkok',
+      serviceName: 'Haircut',
+      staffName: expect.any(String),
+      manageLink: expect.stringMatching(/^\/b\//),
+    });
+    expect(replay).toEqual(first);
+    const differentService = await post(
+      JSON.stringify({ ...JSON.parse(submitted), serviceId: crypto.randomUUID() }),
+    );
+    expect(differentService.status).toBe(201);
+    expect(await differentService.json()).toEqual(first);
+  });
+
+  it('returns 400 for malformed, oversized and invalid requests without inserting an appointment', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    for (const body of [
+      '{',
+      JSON.stringify({ ...payload(), padding: 'ก'.repeat(6000) }),
+      ...[
+        { customerEmail: 'bad-email' },
+        { customerEmail: undefined },
+        { customerPhone: '0812345678' },
+        { customerName: '  ' },
+        { customerName: 'x'.repeat(121) },
+      ].map((override) => JSON.stringify({ ...payload(), ...override })),
+    ]) {
+      const response = await post(body);
+      expect(response.status).toBe(400);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(await response.json()).toMatchObject({ code: 'VALIDATION' });
+    }
+    expect(await system.db.select().from(appointments)).toHaveLength(0);
+  });
+
+  it('returns generic 404s for missing and cross-tenant resources', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    const foreign = await seedTenant(system.db, 'foreign-booking');
+    const [foreignService] = await system.db
+      .insert(services)
+      .values({
+        tenantId: foreign.tenantId,
+        name: 'Private service',
+        durationMinutes: 30,
+        priceMinor: 1,
+      })
+      .returning();
+    const missing = await post(JSON.stringify(payload()), 'unknown-booking');
+    expect(missing.status).toBe(404);
+    const generic = await missing.json();
+    for (const override of [
+      { serviceId: crypto.randomUUID() },
+      { serviceId: foreignService!.id },
+      { staffId: crypto.randomUUID() },
+      { staffId: foreign.linkedStaffId },
+    ]) {
+      const response = await post(JSON.stringify({ ...payload(), ...override }));
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual(generic);
+    }
+    expect(await system.db.select().from(appointments)).toHaveLength(0);
+  });
+
+  it('returns a private 409 for a taken slot and 422 for time rules', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    expect(
+      (await post(JSON.stringify({ ...payload(), customerPhone: '+66812345678' }))).status,
+    ).toBe(201);
+    const conflict = await post(JSON.stringify({ ...payload(), customerName: 'Another guest' }));
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({
+      code: 'SLOT_TAKEN',
+      message: expect.stringMatching(/[ก-๙]/),
+    });
+    for (const startsAt of [
+      '2026-11-30T03:00:00Z',
+      '2026-12-07T01:30:00Z',
+      '2028-12-04T03:00:00Z',
+    ]) {
+      const response = await post(JSON.stringify({ ...payload(), startsAt }));
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({
+        code: 'VALIDATION',
+        fields: { startsAt: expect.any(String) },
+      });
+    }
+    vi.mocked(systemClock.now).mockReturnValue(new Date(START.getTime() - 60_000));
+    expect((await post(JSON.stringify(payload()))).status).toBe(422);
+    expect(await system.db.select().from(appointments)).toHaveLength(1);
+  });
+
+  it('limits each IP and slug independently and sends Retry-After', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      expect(
+        (await post(JSON.stringify({ ...payload(), serviceId: crypto.randomUUID() }))).status,
+      ).toBe(404);
+    }
+    const limited = await post(JSON.stringify(payload()), fixture.slug.toUpperCase());
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBe('60');
+    expect((await post(JSON.stringify(payload()), 'different-slug')).status).toBe(404);
+    expect((await post(JSON.stringify(payload()), fixture.slug, '198.51.100.11')).status).toBe(201);
+  });
+
+  it('returns a generic 500 and logs only public routing metadata on unexpected failures', async () => {
+    vi.spyOn(systemClock, 'now').mockReturnValue(NOW);
+    vi.spyOn(tenantLookup, 'findTenantBySlug').mockRejectedValueOnce(
+      new Error(payload().customerEmail),
+    );
+    const log = vi.spyOn(logger, 'error');
+    const response = await post(JSON.stringify(payload()));
+    expect(response.status).toBe(500);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ code: 'INTERNAL', message: th.errors.INTERNAL });
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      { slug: fixture.slug, route: '/api/public/[slug]/appointments', code: 'INTERNAL' },
+      'Appointment request failed',
+    );
+  });
+});
+
+describe('bookAppointment deadlock fallback', () => {
+  function injectDeadlocks(failures: number) {
+    let attempts = 0;
+    const withTenant = tenantDb.withTenant;
+    const hook = vi
+      .spyOn(tenantDb, 'withTenant')
+      .mockImplementation(
+        <T>(ctx: Parameters<typeof withTenant>[0], fn: (tx: tenantDb.TenantTx) => Promise<T>) =>
+          withTenant(ctx, (tx) => {
+            const transaction = tx.transaction.bind(tx);
+            vi.spyOn(tx, 'transaction').mockImplementation((callback) =>
+              transaction((savepoint) => {
+                if (++attempts <= failures) {
+                  vi.spyOn(savepoint, 'execute').mockImplementationOnce(() => {
+                    throw new Error('Simulated booking insert failure', {
+                      cause: { code: '40P01' },
+                    });
+                  });
+                }
+                return callback(savepoint);
+              }),
+            );
+            return fn(tx);
+          }),
+      );
+    return { attempts: () => attempts, restore: () => hook.mockRestore() };
+  }
+
+  it.each([
+    { selection: 'specific', failures: 1, attempts: 2, winner: 0 },
+    { selection: 'any', failures: 4, attempts: 5, winner: 2 },
+  ])(
+    'retries $selection after $failures deadlock(s)',
+    async ({ selection, failures, attempts, winner }) => {
+      await system.db.update(staff).set({ sortOrder: 0 }).where(eq(staff.id, fixture.staffIds[0]!));
+      await system.db.update(staff).set({ sortOrder: 2 }).where(eq(staff.id, fixture.staffIds[1]!));
+      const injected = injectDeadlocks(failures);
+      try {
+        await bookAppointment(
+          fixture.tenantId,
+          input(selection === 'any' ? 'any' : fixture.staffIds[0]!),
+          { now: NOW },
+        );
+        expect(injected.attempts()).toBe(attempts);
+        const rows = await system.db.select().from(appointments);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.staffId).toBe(fixture.staffIds[winner]);
+      } finally {
+        injected.restore();
+      }
+    },
+  );
+
+  it('returns SLOT_TAKEN after four deadlocked attempts for a specific provider', async () => {
+    const injected = injectDeadlocks(Infinity);
+    try {
+      await expect(
+        bookAppointment(fixture.tenantId, input(fixture.staffIds[0]!), { now: NOW }),
+      ).rejects.toMatchObject({ code: 'SLOT_TAKEN' });
+      expect(injected.attempts()).toBe(4);
+      expect(await system.db.select().from(appointments)).toHaveLength(0);
+    } finally {
+      injected.restore();
+    }
+  });
+});
 
 describe('bookAppointment (PostgreSQL)', () => {
   it('creates a confirmed appointment snapshot and event with a verifiable manage link', async () => {

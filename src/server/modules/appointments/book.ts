@@ -26,6 +26,7 @@ export interface BookAppointmentResult {
   referenceCode: string;
   startsAt: Date;
   endsAt: Date;
+  serviceName: string;
   staffName: string;
   manageLink: string;
 }
@@ -34,7 +35,7 @@ async function resultFor(
   tx: TenantTx,
   row: Pick<
     typeof appointments.$inferSelect,
-    'id' | 'staffId' | 'referenceCode' | 'startsAt' | 'endsAt' | 'linkVersion'
+    'id' | 'staffId' | 'referenceCode' | 'startsAt' | 'endsAt' | 'linkVersion' | 'serviceName'
   >,
 ): Promise<BookAppointmentResult> {
   const [provider] = await tx
@@ -48,6 +49,7 @@ async function resultFor(
     referenceCode: row.referenceCode,
     startsAt: row.startsAt,
     endsAt: row.endsAt,
+    serviceName: row.serviceName,
     staffName: provider.displayName,
     manageLink: `/b/${token}`,
   };
@@ -203,6 +205,7 @@ export async function bookAppointment(
                 referenceCode,
                 startsAt,
                 endsAt,
+                serviceName: data.service.name,
               });
             }
             const prior = await findIdempotent(tx, input.idempotencyKey);

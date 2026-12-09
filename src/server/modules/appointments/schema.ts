@@ -16,13 +16,19 @@ export const bookAppointmentSchema = z.object({
   customerPhone: z
     .string()
     .trim()
-    .max(40, th.publicBooking.errors.phoneInvalid)
-    .optional()
-    .or(z.literal('')),
+    .max(16, th.publicBooking.errors.phoneInvalid)
+    .regex(/^\+[1-9][0-9]{1,14}$/, th.publicBooking.errors.phoneInvalid)
+    .optional(),
   serviceId: uuid,
   staffId: z.union([uuid, z.literal('any')]),
-  startsAt: z.iso.datetime({ offset: true, error: th.publicBooking.errors.dateInvalid }),
-  customerTimezone: z.string().refine(isValidZone, th.publicBooking.errors.timezoneInvalid),
+  startsAt: z
+    .string()
+    .max(40, th.publicBooking.errors.dateInvalid)
+    .pipe(z.iso.datetime({ offset: true, error: th.publicBooking.errors.dateInvalid })),
+  customerTimezone: z
+    .string()
+    .max(128, th.publicBooking.errors.timezoneInvalid)
+    .refine(isValidZone, th.publicBooking.errors.timezoneInvalid),
   idempotencyKey: z
     .string()
     .trim()

@@ -53,8 +53,8 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-009 | T3.2 state machine + T3.3 bookAppointment + ต่อ availability | เสร็จ |
 | QA-003 | ทดสอบ harness การจองพร้อมกัน 50 รอบ | เสร็จ (ผ่านใน DEV-009-fix1) |
 | DEV-009-fix1 | deadlock 40P01 หลุด + CONFLICT แทน SLOT_TAKEN + ซ่อม harness QA-003 | เสร็จ |
-| DEV-010 | T3.4 public POST API จองนัด | รอ GPT |
-| DEV-011 | T3.5 ฟอร์มจอง + หน้ายืนยัน (ไม่ใช้ antd) | รอ DEV-010 |
+| DEV-010 | T3.4 public POST API จองนัด | เสร็จ |
+| DEV-011 | T3.5 ฟอร์มจอง + หน้ายืนยัน (ไม่ใช้ antd) | รอ GPT |
 | DEV-012 | T3.7 เตือนนัดชนวันหยุด + กันเปลี่ยน timezone | รอ GPT |
 | DEV-013 | T3.8 เอกสาร booking-concurrency.md (อังกฤษ) | รอ GPT |
 | QA-004 | ทดสอบยอมรับ M3 แบบ e2e | รอ DEV-011, DEV-012, DEV-013 |
