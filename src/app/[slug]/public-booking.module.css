@@ -183,6 +183,60 @@
 .footer small {
   color: var(--color-ink-600);
 }
+
+.page button,
+.actionLink {
+  min-height: 44px;
+}
+
+.form,
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.form {
+  gap: var(--space-4);
+}
+
+.field input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.fieldError {
+  color: var(--color-danger);
+}
+
+.warning {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--status-hold-bg);
+  color: var(--status-hold-fg);
+}
+
+.referenceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.actionLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-primary-700);
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

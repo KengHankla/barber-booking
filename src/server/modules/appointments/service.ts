@@ -4,6 +4,8 @@ import { findTenantBySlug } from '@/server/modules/tenants/lookup';
 import { bookAppointment } from './book';
 import type { BookAppointmentInput } from './schema';
 
+export { getBookingConfirmation } from './confirmation';
+
 export function consumeAppointmentRateLimit(ip: string, slug: string) {
   return consumeRateLimit(`appointments:${ip}:${slug.toLowerCase()}`, {
     limit: 10,

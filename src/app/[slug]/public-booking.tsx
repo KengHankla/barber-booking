@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { th } from '@/i18n/th';
 import {
   formatLocalDate,
@@ -14,6 +14,8 @@ import {
   readBookingParams,
   writeBookingParams,
 } from './booking-logic';
+import { BookingForm } from './_components/booking-form';
+import { nearestSlots, type CustomerDetails } from './_components/booking-submit';
 import styles from './public-booking.module.css';
 
 interface Service {
@@ -65,6 +67,16 @@ export function PublicBooking({
   const [deviceZone, setDeviceZone] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState('');
   const [reload, setReload] = useState(0);
+  const [formKey, setFormKey] = useState('');
+  const [details, setDetails] = useState<CustomerDetails>({
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+  });
+  const keys = useRef(new Map<string, string>());
+  const [notice, setNotice] = useState<{ message: string; rejected: string | null }>();
+  const focusNotice = useCallback((node: HTMLParagraphElement | null) => node?.focus(), []);
+  const focusHeading = useCallback((node: HTMLHeadingElement | null) => node?.focus(), []);
 
   const currentService = services.find((item) => item.id === selection.serviceId);
   const eligibleStaff = staff.filter((item) => item.serviceIds.includes(selection.serviceId));
@@ -79,11 +91,21 @@ export function PublicBooking({
     );
     setSelection(readBookingParams(params));
     setSelectedSlot('');
+    setFormKey('');
+    setSlots([]);
+    setNotice(undefined);
+    setReload((value) => value + 1);
   }, []);
 
   useEffect(() => {
-    const onPopState = () =>
+    const onPopState = () => {
       setSelection(readBookingParams(new URLSearchParams(window.location.search)));
+      setSelectedSlot('');
+      setFormKey('');
+      setSlots([]);
+      setNotice(undefined);
+      setReload((value) => value + 1);
+    };
     window.addEventListener('popstate', onPopState);
     queueMicrotask(() => setDeviceZone(systemTimeZone()));
     return () => window.removeEventListener('popstate', onPopState);
@@ -109,11 +131,15 @@ export function PublicBooking({
         return response.json() as Promise<{ slots: Slot[]; nextAvailableDate: string | null }>;
       })
       .then((data) => {
+        if (controller.signal.aborted) return;
         setSlots(data.slots);
         setNextAvailableDate(data.nextAvailableDate);
       })
       .catch((cause: unknown) => {
-        if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
+        if (
+          !controller.signal.aborted &&
+          !(cause instanceof DOMException && cause.name === 'AbortError')
+        ) {
           setOffline(!navigator.onLine);
           setError(true);
         }
@@ -133,7 +159,34 @@ export function PublicBooking({
     (selection.staffId === 'any' || eligibleStaff.some((item) => item.id === selection.staffId)) &&
     selection.date,
   );
-  const step = !currentService ? 'service' : !selection.date ? 'staff' : 'date';
+  const step = !currentService
+    ? 'service'
+    : !isLocalDate(selection.date)
+      ? 'staff'
+      : formKey
+        ? 'form'
+        : 'date';
+  const slotReady =
+    ready && !loading && !error && slots.some((slot) => slot.startsAt === selectedSlot);
+  const suggestions =
+    notice?.rejected && !loading && !error ? nearestSlots(slots, notice.rejected) : [];
+
+  function openForm() {
+    if (!slotReady) return;
+    const selectionKey = JSON.stringify([selection.serviceId, selection.staffId, selectedSlot]);
+    const key = keys.current.get(selectionKey) ?? crypto.randomUUID();
+    keys.current.set(selectionKey, key);
+    setNotice(undefined);
+    setFormKey(key);
+  }
+
+  function reselect(message: string, rejected: string | null) {
+    setNotice({ message, rejected });
+    setFormKey('');
+    setSelectedSlot('');
+    setSlots([]);
+    setReload((value) => value + 1);
+  }
 
   return (
     <main className={styles.page}>
@@ -141,16 +194,26 @@ export function PublicBooking({
         <a href={`/${slug}`} className={styles.brand}>
           {shopName}
         </a>
-        <span>{th.publicBooking.stepper(step === 'service' ? 1 : step === 'staff' ? 2 : 3)}</span>
+        <span>
+          {th.publicBooking.stepper(
+            step === 'service' ? 1 : step === 'staff' ? 2 : step === 'date' ? 3 : 4,
+          )}
+        </span>
       </header>
-      <h1>
+      <h1
+        key={step}
+        ref={step === 'form' ? focusHeading : undefined}
+        tabIndex={step === 'form' ? -1 : undefined}
+      >
         {step === 'service'
           ? th.publicBooking.services
           : step === 'staff'
             ? th.publicBooking.staff
-            : th.publicBooking.date}
+            : step === 'form'
+              ? th.publicBooking.details
+              : th.publicBooking.date}
       </h1>
-      {currentService && (
+      {currentService && step !== 'form' && (
         <p className={styles.summary}>
           {currentService.name} · {th.publicBooking.duration(currentService.durationMinutes)}
         </p>
@@ -214,8 +277,54 @@ export function PublicBooking({
         </div>
       )}
 
+      {step === 'form' && currentService && (
+        <BookingForm
+          slug={slug}
+          timezone={timezone}
+          thaiShop={timezone === 'Asia/Bangkok' && currency === 'THB'}
+          slot={{
+            serviceId: currentService.id,
+            staffId: selection.staffId,
+            startsAt: selectedSlot,
+          }}
+          serviceName={currentService.name}
+          staffName={
+            eligibleStaff.find((person) => person.id === selection.staffId)?.displayName ??
+            th.publicBooking.anyStaff
+          }
+          details={details}
+          setDetails={setDetails}
+          idempotencyKey={formKey}
+          onBack={() => setFormKey('')}
+          onReselect={reselect}
+        />
+      )}
+
       {step === 'date' && (
         <>
+          {notice && (
+            <p ref={focusNotice} tabIndex={-1} role="alert" className={styles.warning}>
+              {notice.message}
+            </p>
+          )}
+          {suggestions.length > 0 && (
+            <section aria-label={th.publicBooking.alternatives}>
+              <h2>{th.publicBooking.alternatives}</h2>
+              <div className={styles.slotGrid}>
+                {suggestions.map((slot) => (
+                  <button
+                    key={slot.startsAt}
+                    type="button"
+                    className={styles.slot}
+                    aria-pressed={selectedSlot === slot.startsAt}
+                    onClick={() => setSelectedSlot(slot.startsAt)}
+                  >
+                    {formatSlotLabel(slot.startsAt, timezone)}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section aria-label={th.publicBooking.chooseDate}>
             <h2>{th.publicBooking.chooseDate}</h2>
             <div className={styles.dateStrip}>
@@ -264,6 +373,7 @@ export function PublicBooking({
                   <button
                     key={`${slot.startsAt}-${slot.endsAt}`}
                     type="button"
+                    disabled={loading}
                     aria-pressed={selectedSlot === slot.startsAt}
                     className={`${styles.slot} ${selectedSlot === slot.startsAt ? styles.selectedSlot : ''}`}
                     onClick={() => setSelectedSlot(slot.startsAt)}
@@ -294,23 +404,24 @@ export function PublicBooking({
         </>
       )}
 
-      <footer className={styles.footer}>
-        {ready && (
-          <p>
-            {th.publicBooking.selected}: {selection.date ? formatLocalDate(selection.date) : ''}
-            {selectedSlot ? ` · ${formatSlotLabel(selectedSlot, timezone)}` : ''}
-          </p>
-        )}
-        <button
-          type="button"
-          className={styles.next}
-          disabled={step !== 'staff' || !selection.staffId}
-          onClick={() => update({ date: today })}
-        >
-          {th.publicBooking.next}
-        </button>
-        {step === 'date' && <small>{th.publicBooking.comingSoon}</small>}
-      </footer>
+      {step !== 'form' && (
+        <footer className={styles.footer}>
+          {ready && (
+            <p>
+              {th.publicBooking.selected}: {selection.date ? formatLocalDate(selection.date) : ''}
+              {selectedSlot ? ` · ${formatSlotLabel(selectedSlot, timezone)}` : ''}
+            </p>
+          )}
+          <button
+            type="button"
+            className={styles.next}
+            disabled={step === 'staff' ? !selection.staffId : !slotReady}
+            onClick={() => (step === 'staff' ? update({ date: today }) : openForm())}
+          >
+            {th.publicBooking.next}
+          </button>
+        </footer>
+      )}
     </main>
   );
 }

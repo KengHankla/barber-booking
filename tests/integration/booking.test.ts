@@ -16,6 +16,8 @@ import { getAvailability } from '@/server/modules/availability/service';
 import * as availabilityQueries from '@/server/modules/availability/queries';
 import { bookAppointment } from '@/server/modules/appointments/book';
 import { POST } from '@/app/api/public/[slug]/appointments/route';
+import ConfirmedPage from '@/app/[slug]/confirmed/[ref]/page';
+import { getBookingConfirmation } from '@/server/modules/appointments/confirmation';
 import { systemClock } from '@/server/adapters/clock';
 import * as tenantDb from '@/server/db/tenant';
 import * as tenantLookup from '@/server/modules/tenants/lookup';
@@ -87,6 +89,61 @@ beforeEach(async () => {
 });
 afterAll(async () => Promise.all([system.close(), app.close()]));
 afterEach(() => vi.restoreAllMocks());
+
+describe('public confirmation page', () => {
+  it('returns the same 404 for invalid ownership and exposes only booking display data', async () => {
+    const booking = await bookAppointment(
+      fixture.tenantId,
+      { ...input('any'), customerPhone: '+66812345678', customerTimezone: 'Europe/London' },
+      { now: NOW },
+    );
+    const token = booking.manageLink.slice(3);
+    const other = 'confirmation-other-shop';
+    await seedTenant(system.db, other);
+    const page = (slug: string, ref: string, t?: string | string[]) =>
+      ConfirmedPage({
+        params: Promise.resolve({ slug, ref }),
+        searchParams: Promise.resolve({ t }),
+      });
+    const { referenceCode: ref } = booking;
+
+    for (const [slug, code, proof] of [
+      [fixture.slug, ref, undefined],
+      [fixture.slug, ref, [token, token]],
+      [fixture.slug, 'OTHERREF', token],
+      [fixture.slug, ref, token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A')],
+      [other, ref, token],
+    ] as const) {
+      await expect(
+        page(slug, code, proof && typeof proof !== 'string' ? [...proof] : proof),
+      ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+    }
+
+    const result = await getBookingConfirmation(fixture.slug, ref, token);
+    expect(result).toEqual({
+      referenceCode: ref,
+      serviceName: 'Haircut',
+      staffName: booking.staffName,
+      startsAt: booking.startsAt,
+      endsAt: booking.endsAt,
+      customerTimezone: 'Europe/London',
+      timezone: 'Asia/Bangkok',
+      shopName: `Shop ${fixture.slug}`,
+    });
+    const rendered = JSON.stringify(await page(fixture.slug, ref, token));
+    expect(rendered).toContain('Europe/London');
+    for (const value of ['Test Customer', 'customer@example.test', '+66812345678', token]) {
+      expect(rendered).not.toContain(value);
+    }
+    await system.db
+      .update(appointments)
+      .set({ linkVersion: 1 })
+      .where(eq(appointments.referenceCode, ref));
+    await expect(page(fixture.slug, ref, token)).rejects.toMatchObject({
+      digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+    });
+  });
+});
 
 describe('POST public appointments', () => {
   const post = (body: string, slug = fixture.slug, ip = '198.51.100.10') =>

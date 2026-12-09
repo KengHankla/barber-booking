@@ -7,6 +7,18 @@ getEnv();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: '/:slug/confirmed/:ref',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+    ];
+  },
   experimental: {
     // forbidden() -> real HTTP 403 for pages a member's role may not open (app/forbidden.tsx).
     authInterrupts: true,

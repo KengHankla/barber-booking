@@ -11,14 +11,17 @@ function importGraph(file: string, visited = new Set<string>()): Set<string> {
   const source = readFileSync(absolute, 'utf8');
   for (const [, specifier] of source.matchAll(/(?:from\s*|import\s*)['"]([^'"]+)['"]/g)) {
     if (!specifier) continue;
-    if (specifier === 'luxon' || specifier.startsWith('luxon/')) visited.add('luxon');
+    for (const dependency of ['luxon', 'antd', 'dayjs']) {
+      if (specifier === dependency || specifier.startsWith(`${dependency}/`))
+        visited.add(dependency);
+    }
     const target = specifier.startsWith('@/')
       ? resolve(root, 'src', specifier.slice(2))
       : specifier.startsWith('.')
         ? resolve(dirname(absolute), specifier)
         : undefined;
     if (!target) continue;
-    const candidate = ['.ts', '.tsx']
+    const candidate = ['.ts', '.tsx', '/index.ts', '/index.tsx']
       .map((extension) => `${target}${extension}`)
       .find((path) => {
         try {
@@ -34,7 +37,11 @@ function importGraph(file: string, visited = new Set<string>()): Set<string> {
 }
 
 describe('public booking client import graph', () => {
-  it('does not include Luxon', () => {
-    expect(importGraph(resolve(root, 'src/app/[slug]/public-booking.tsx'))).not.toContain('luxon');
-  });
+  it.each(['public-booking.tsx', '_components/copy-reference.tsx'])(
+    '%s excludes heavy dependencies',
+    (entry) => {
+      const graph = importGraph(resolve(root, 'src/app/[slug]', entry));
+      for (const dependency of ['luxon', 'antd', 'dayjs']) expect(graph).not.toContain(dependency);
+    },
+  );
 });
