@@ -131,6 +131,12 @@ The code reads them only through `getBookingPolicy(tenantId)` in
 
 Design docs: `docs/architecture.md`, `docs/schema.md`, `docs/adr/`.
 
+## How double booking is prevented
+
+PostgreSQL enforces that occupying appointments for the same barber cannot overlap.
+See the [booking concurrency guide](docs/booking-concurrency.md) for the constraint,
+how the booking flow handles contention, and the integration test results.
+
 ## Project layout
 
 ```
