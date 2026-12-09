@@ -57,7 +57,7 @@ codex exec -C . -s workspace-write -c sandbox_workspace_write.network_access=tru
 | DEV-011 | T3.5 ฟอร์มจอง + หน้ายืนยัน (ไม่ใช้ antd) | เสร็จ |
 | DEV-012 | T3.7 เตือนนัดชนวันหยุด + กันเปลี่ยน timezone | เสร็จ |
 | DEV-013 | T3.8 เอกสาร booking-concurrency.md (อังกฤษ) | เสร็จ |
-| QA-004 | ทดสอบยอมรับ M3 แบบ e2e | รอ GPT |
+| QA-004 | ทดสอบยอมรับ M3 แบบ e2e | เสร็จ (QA-004-B01 = เลื่อนไป M4 T4.6) |
 
 สถานะที่ใช้: `รอ GPT` → `GPT กำลังทำ` → `รอ Claude ตรวจ` → `เสร็จ (<commit>)` หรือมีใบงานแก้
 
